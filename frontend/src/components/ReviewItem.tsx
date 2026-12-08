@@ -1,0 +1,136 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../api'
+import type { Review } from '../types'
+import { dotDate, money, score1, starString } from '../lib/format'
+import { Dialog, useToast } from './feedback'
+import { UserIcon } from './ui'
+
+/**
+ * 리뷰 한 건. onChanged를 주면 작성자용 수정·삭제 버튼이 보인다(비밀번호 확인).
+ */
+export function ReviewItem({ review, onChanged }: { review: Review; onChanged?: () => void }) {
+  const [mode, setMode] = useState<'edit' | 'delete' | null>(null)
+  const name = review.author.nickname
+  const meta =
+    review.reviewType === 'menu'
+      ? [`작성 당시 가격 ${money(review.priceAtWrite)}`, review.sponsored ? '광고·협찬' : null]
+      : [
+          '가게 리뷰',
+          [
+            review.cleanlinessScore != null && `청결 ${score1(review.cleanlinessScore)}`,
+            review.serviceScore != null && `서비스 ${score1(review.serviceScore)}`,
+            review.waitScore != null && `대기 ${score1(review.waitScore)}`,
+            review.soloScore != null && `혼밥 ${score1(review.soloScore)}`,
+          ]
+            .filter(Boolean)
+            .join(' / ') || null,
+        ]
+  return (
+    <article className="review-item">
+      <div className="review-top">
+        <UserIcon name={name} />
+        <div>
+          <b>{name}</b>
+          <small>
+            {dotDate(review.createdAt)}
+            {review.edited && ' · 수정됨'}
+          </small>
+        </div>
+        <span className="stars">
+          {starString(review.overallScore)} <b>{score1(review.overallScore)}</b>
+        </span>
+      </div>
+      {review.comment && <p>{review.comment}</p>}
+      {review.photos.length > 0 && (
+        <div className="review-thumbs">
+          {review.photos.map((src, i) => (
+            <img key={i} src={src} alt="리뷰에 첨부된 음식 사진" />
+          ))}
+        </div>
+      )}
+      <div className="review-price" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <span>{meta.filter(Boolean).join('　·　')}</span>
+        {onChanged && (
+          <span style={{ display: 'flex', gap: 12 }}>
+            {review.reviewType === 'menu' && (
+              <button className="text-btn" onClick={() => setMode('edit')}>
+                수정
+              </button>
+            )}
+            <button className="text-btn" onClick={() => setMode('delete')}>
+              삭제
+            </button>
+          </span>
+        )}
+      </div>
+      {review.reply && (
+        <div className="notice" style={{ marginTop: 12 }}>
+          <b>사장님 답글</b> · {dotDate(review.reply.createdAt)}
+          <br />
+          {review.reply.body}
+        </div>
+      )}
+      {onChanged && <PasswordDialog review={review} mode={mode} onClose={() => setMode(null)} onDeleted={onChanged} />}
+    </article>
+  )
+}
+
+function PasswordDialog({ review, mode, onClose, onDeleted }: { review: Review; mode: 'edit' | 'delete' | null; onClose: () => void; onDeleted: () => void }) {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    setBusy(true)
+    try {
+      if (mode === 'edit') {
+        await api.checkReviewPassword(review.id, pw)
+        navigate(`/reviews/${review.id}/edit`, { state: { password: pw } })
+      } else {
+        await api.deleteReview(review.id, pw)
+        toast('리뷰를 삭제했어요.')
+        onClose()
+        onDeleted()
+      }
+      setPw('')
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open={mode != null} onClose={onClose}>
+      <div className="eyebrow coral">{mode === 'edit' ? '리뷰 수정' : '리뷰 삭제'}</div>
+      <h2 style={{ marginTop: 15 }}>비밀번호를 입력해 주세요.</h2>
+      <p>
+        ‘{review.author.nickname}’ 리뷰를 쓸 때 정한 비밀번호예요.
+        {mode === 'delete' && (
+          <>
+            <br />
+            삭제한 리뷰는 화면에서 바로 사라져요.
+          </>
+        )}
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <div className="field">
+          <label htmlFor={`pw-${review.id}`}>비밀번호</label>
+          <input id={`pw-${review.id}`} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" />
+        </div>
+        <div className="dialog-actions">
+          <button className="btn wide" disabled={busy || !pw}>
+            {mode === 'edit' ? '수정하러 가기' : '삭제하기'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

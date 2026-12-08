@@ -1,0 +1,293 @@
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../api'
+import { useAsync } from '../lib/useAsync'
+import { money } from '../lib/format'
+import { Breadcrumbs, PageHeading } from '../components/ui'
+import { ErrorBox, Loading, useToast } from '../components/feedback'
+import type { MenuDetail, MenuReview } from '../types'
+
+const caption = (v: number) => (v >= 4 ? '맛있는 한 끼였어요' : v >= 3 ? '괜찮은 한 끼였어요' : '조금 아쉬웠어요')
+
+/**
+ * /write              메뉴 고르기
+ * /write/:menuId      새 리뷰 (닉네임 + 비밀번호, 로그인 없음)
+ * /reviews/:id/edit   리뷰 수정 (비밀번호 확인 후)
+ */
+export default function Write() {
+  const { menuId, reviewId } = useParams()
+  if (reviewId) return <EditReview reviewId={Number(reviewId)} />
+  if (!menuId) return <PickMenu />
+  return <NewReview menuId={Number(menuId)} />
+}
+
+/** 헤더의 '리뷰 쓰기'로 들어오면 메뉴부터 고른다. */
+function PickMenu() {
+  const menus = useAsync(() => api.listMenus({ sort: 'reviews' }), [])
+  return (
+    <div className="wrap page">
+      <Breadcrumbs items={[{ label: '리뷰 작성' }]} />
+      <PageHeading eyebrow="Leave a little honesty" title="어떤 메뉴를 먹었나요?" sub="리뷰를 남길 메뉴를 골라 주세요." />
+      <div className="panel">
+        {menus.data?.map(({ menu: m, restaurant: r }) => (
+          <div className="menu-row" key={m.id}>
+            <img src={m.image} alt={m.name} />
+            <div className="row-info">
+              <h3>{m.name}</h3>
+              <p>{r.name}</p>
+              <b>{money(m.priceKrw)}</b>
+            </div>
+            <Link className="btn outline" to={`/write/${m.id}`}>
+              이 메뉴 리뷰 쓰기 ↗
+            </Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function NewReview({ menuId }: { menuId: number }) {
+  const detail = useAsync(() => api.getMenu(menuId), [menuId])
+  if (detail.error) return <ErrorBox error={detail.error} />
+  if (!detail.data) return <Loading />
+  return <ReviewForm detail={detail.data} />
+}
+
+/** 수정: 리뷰 목록의 비밀번호 확인을 거쳐 들어오면 state에 비밀번호가 있다. 없으면 여기서 다시 묻는다. */
+function EditReview({ reviewId }: { reviewId: number }) {
+  const state = useLocation().state as { password?: string } | null
+  const [password, setPassword] = useState(state?.password ?? null)
+  const data = useAsync(async () => {
+    const review = await api.getMenuReview(reviewId)
+    return { review, detail: await api.getMenu(review.menuId) }
+  }, [reviewId])
+
+  if (data.error) return <ErrorBox error={data.error} />
+  if (!data.data) return <Loading />
+  if (password == null) return <PasswordGate reviewId={reviewId} onOk={setPassword} />
+  return <ReviewForm detail={data.data.detail} editing={{ review: data.data.review, password }} />
+}
+
+function PasswordGate({ reviewId, onOk }: { reviewId: number; onOk: (pw: string) => void }) {
+  const toast = useToast()
+  const [pw, setPw] = useState('')
+  return (
+    <div className="wrap page">
+      <PageHeading eyebrow="Edit review" title="리뷰 비밀번호를 입력해 주세요." sub="리뷰를 쓸 때 정한 비밀번호가 맞아야 수정할 수 있어요." />
+      <form
+        className="panel"
+        style={{ maxWidth: 420 }}
+        onSubmit={async (e) => {
+          e.preventDefault()
+          try {
+            await api.checkReviewPassword(reviewId, pw)
+            onOk(pw)
+          } catch (err) {
+            toast((err as Error).message)
+          }
+        }}
+      >
+        <div className="field" style={{ marginTop: 0 }}>
+          <label htmlFor="gate-pw">비밀번호</label>
+          <input id="gate-pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" />
+        </div>
+        <button className="btn wide" style={{ marginTop: 18 }} disabled={!pw}>
+          확인
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { review: MenuReview; password: string } }) {
+  const { menu: m, restaurant: r } = detail
+  const prev = editing?.review
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [score, setScore] = useState(prev?.overallScore ?? 4)
+  const [aspects, setAspects] = useState<Record<'taste' | 'value' | 'portion', number | undefined>>({
+    taste: prev?.tasteScore,
+    value: prev?.valueScore,
+    portion: prev?.portionScore,
+  })
+  const [comment, setComment] = useState(prev?.comment ?? '')
+  const [sponsored, setSponsored] = useState(prev?.sponsored ?? false)
+  const [nickname, setNickname] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    const body = {
+      overallScore: score,
+      tasteScore: aspects.taste,
+      valueScore: aspects.value,
+      portionScore: aspects.portion,
+      comment: comment.trim() || undefined,
+      sponsored,
+    }
+    setBusy(true)
+    try {
+      if (editing) {
+        await api.updateMenuReview(editing.review.id, editing.password, body)
+        toast('리뷰를 수정했어요.')
+      } else {
+        await api.createMenuReview({ ...body, menuId: m.id, nickname, password })
+        toast('리뷰를 등록했어요. 고마워요!')
+      }
+      navigate(`/menus/${m.id}`)
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="wrap page">
+      <Breadcrumbs items={[{ label: r.name, to: `/restaurants/${r.id}` }, { label: m.name, to: `/menus/${m.id}` }, { label: editing ? '리뷰 수정' : '리뷰 작성' }]} />
+      <PageHeading
+        eyebrow="Leave a little honesty"
+        title={editing ? '리뷰를 고쳐 볼까요?' : '오늘의 한입은 어땠나요?'}
+        sub={editing ? '별점이나 내용을 바꾸면 모두에게 ‘수정됨’으로 표시돼요.' : '전체 별점만으로도 충분해요. 나머지는 편하게 남겨 주세요.'}
+      />
+      <div className="writing-layout">
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+        >
+          <div className="form-head">
+            <img src={m.image} alt={m.name} />
+            <div>
+              <small>{r.name} · 메뉴 리뷰</small>
+              <h2>{m.name}</h2>
+              <small>현재 가격 {money(m.priceKrw)}</small>
+            </div>
+          </div>
+
+          {!editing && (
+            <div className="field" style={{ marginTop: 0 }}>
+              <label>
+                작성자 정보 <span className="required">필수</span>
+                <small>비밀번호는 수정·삭제할 때 필요해요</small>
+              </label>
+              <div className="optional-scores" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <input aria-label="닉네임" placeholder="닉네임" maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} autoComplete="off" />
+                <input aria-label="비밀번호" placeholder="비밀번호 (4자 이상)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              </div>
+            </div>
+          )}
+
+          <div className="field">
+            <label>
+              전체 별점 <span className="required">필수</span>
+              <small>0.5점 단위로 선택해요</small>
+            </label>
+            <div className="star-input" aria-label="전체 별점">
+              {[1, 2, 3, 4, 5].map((v) => (
+                <button type="button" key={v} onClick={() => setScore(v)} aria-label={`${v}점`}>
+                  {v <= score ? '★' : '☆'}
+                </button>
+              ))}
+              <b>{score.toFixed(1)}</b>
+              <span className="muted">{caption(score)}</span>
+            </div>
+            <input type="range" min={1} max={5} step={0.5} value={score} onChange={(e) => setScore(Number(e.target.value))} aria-label="전체 별점 0.5점 단위 선택" style={{ width: '100%', margin: '14px 0 0' }} />
+          </div>
+
+          <div className="field">
+            <label>
+              이런 점도 알려주세요 <small>선택 · 움직인 항목만 저장돼요</small>
+            </label>
+            <div className="optional-scores">
+              {(
+                [
+                  ['taste', '맛'],
+                  ['value', '가성비'],
+                  ['portion', '양'],
+                ] as const
+              ).map(([k, n]) => (
+                <div key={k}>
+                  <label>
+                    {n}
+                    <b>{aspects[k] != null ? aspects[k].toFixed(1) : '–'}</b>
+                  </label>
+                  <input
+                    type="range"
+                    min={1}
+                    max={5}
+                    step={0.5}
+                    value={aspects[k] ?? 3}
+                    aria-label={`${n} 점수`}
+                    onChange={(e) => setAspects((a) => ({ ...a, [k]: Number(e.target.value) }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="review-text">
+              한 줄 이야기 <small>{comment.length} / 1,000 · 선택</small>
+            </label>
+            <textarea id="review-text" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="어떤 맛이었나요? 양이나 가격은 어땠는지도 궁금해요." />
+          </div>
+
+          <div className="field">
+            <label>
+              사진 남기기 <small>선택 · 최대 5장</small>
+            </label>
+            {/* TODO: 업로드 API(media_assets)가 정해지면 연결 */}
+            <button className="upload-box" type="button" onClick={() => toast('사진 업로드는 백엔드 연결 후 지원돼요.')}>
+              <span className="upload-icon">＋</span>
+              <div>
+                <b>맛있는 순간을 함께 보여주세요</b>
+                <p>직접 찍었거나 사용 권리가 있는 사진을 올려주세요.</p>
+              </div>
+            </button>
+          </div>
+
+          <label className="checkline">
+            <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />이 메뉴 또는 서비스를 무상 제공받았어요. <span className="tag gray">광고·협찬 표시</span>
+          </label>
+
+          <div className="form-actions">
+            <Link className="btn outline" to={`/menus/${m.id}`}>
+              취소
+            </Link>
+            <button className="btn" disabled={busy || (!editing && (!nickname.trim() || password.length < 4))}>
+              {editing ? '수정 저장하기 ↗' : '리뷰 등록하기 ↗'}
+            </button>
+          </div>
+        </form>
+
+        <aside>
+          <div className="panel tips">
+            <h3>솔직한 한입을 위한 약속</h3>
+            <ol>
+              <li>직접 경험한 내용을 남겨주세요.</li>
+              <li>다른 사람의 취향도 존중해요.</li>
+              <li>가격이 다르면 정정 제보로 알려주세요.</li>
+            </ol>
+            <div className="notice">
+              로그인 없이 닉네임과 비밀번호로 남겨요.
+              <br />
+              비밀번호를 잊으면 수정·삭제할 수 없어요.
+            </div>
+            <div className="tip-illustration">
+              <span>★</span>
+            </div>
+            <p className="muted" style={{ marginTop: 20 }}>
+              리뷰에는 작성 당시 가격이 기록돼요.
+              <br />
+              현재 메뉴 가격이 바뀌어도 유지됩니다.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

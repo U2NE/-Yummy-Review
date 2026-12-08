@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { api } from '../api'
+import { useAsync } from '../lib/useAsync'
+import { dotDate, money, score1, starString, todayKst } from '../lib/format'
+import { Breadcrumbs } from '../components/ui'
+import { ErrorBox, Loading } from '../components/feedback'
+import { ReviewItem } from '../components/ReviewItem'
+import { CorrectionDialog } from '../components/CorrectionDialog'
+import type { Restaurant, RestaurantHours } from '../types'
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
+
+const slotText = (slots: RestaurantHours[]) => slots.map((s) => `${s.opensAt} – ${s.closesAt}`).join(' / ')
+
+/** S-05: 오늘 영업 여부. 날짜별 예외가 정기 영업시간보다 우선한다. */
+function todayInfo(r: Restaurant) {
+  const today = todayKst()
+  const override = r.overrides.find((o) => o.serviceDate === today)
+  if (r.status === 'closed_permanently') return { open: false, label: '폐업', hours: '' }
+  if (override) {
+    return override.isClosed
+      ? { open: false, label: '임시 휴무', hours: '' }
+      : { open: true, label: '영업 중', hours: `${override.opensAt} – ${override.closesAt} (오늘만)` }
+  }
+  const weekday = new Date(today + 'T12:00:00Z').getUTCDay() // today는 KST 날짜
+  const slots = r.hours.filter((h) => h.season === 'semester' && h.weekday === weekday)
+  return slots.length ? { open: true, label: '영업일', hours: slotText(slots) } : { open: false, label: '휴무일', hours: '' }
+}
+
+function hoursTable(r: Restaurant) {
+  const rows: Array<[string, string]> = []
+  for (let d = 1; d <= 7; d++) {
+    const wd = d % 7
+    const slots = r.hours.filter((h) => h.season === 'semester' && h.weekday === wd)
+    rows.push([`${WEEKDAYS[wd]}요일`, slots.length ? slotText(slots) : '정기 휴무'])
+  }
+  return rows
+}
+
+export default function RestaurantPage() {
+  const id = Number(useParams().id)
+  const [tab, setTab] = useState<'menus' | 'reviews' | 'hours'>('menus')
+  const [correction, setCorrection] = useState(false)
+  const info = useAsync(() => api.getRestaurant(id), [id])
+  const menus = useAsync(() => api.listRestaurantMenus(id), [id])
+  const reviews = useAsync(() => api.listRestaurantReviews(id), [id])
+
+  if (info.error) return <ErrorBox error={info.error} />
+  if (!info.data) return <Loading />
+  const { restaurant: r, rating, locationName, categoryNames } = info.data
+  const today = todayInfo(r)
+  const todayStr = todayKst()
+
+  return (
+    <div className="wrap page">
+      <Breadcrumbs items={[{ label: r.name }]} />
+      <div className="restaurant-banner">
+        {r.images.map((src, i) => (
+          <img key={i} src={src} alt={`${r.name} 사진 ${i + 1}`} />
+        ))}
+      </div>
+      <div className="restaurant-intro">
+        <div>
+          <div className="tagrow">
+            <span className={`tag ${today.open ? 'mint' : 'red'}`}>{today.label}</span>
+            {categoryNames.map((c) => (
+              <span key={c} className="tag gray">
+                {c}
+              </span>
+            ))}
+            <span className="tag gray">{locationName}</span>
+            {r.tags.map((t) => (
+              <span key={t} className="tag gray">
+                {t}
+              </span>
+            ))}
+          </div>
+          <h1>{r.name}</h1>
+          <p>
+            {r.tagline}　⌖ {r.address}
+          </p>
+        </div>
+        <div className="restaurant-rating">
+          <div>
+            <div className="stars">{starString(rating.average)}</div>
+            <small>
+              가게 평가 {rating.raters}명 · 리뷰 {rating.reviewCount}건
+            </small>
+          </div>
+          <b>{rating.average != null ? score1(rating.average) : `평가 ${rating.raters}명`}</b>
+        </div>
+      </div>
+
+      <div className="two-col">
+        <section>
+          <div className="tabbar">
+            <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>
+              메뉴 <span>{menus.data?.length ?? ''}</span>
+            </button>
+            <button className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>
+              가게 리뷰 <span>{rating.reviewCount}</span>
+            </button>
+            <button className={tab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>
+              영업 정보
+            </button>
+          </div>
+
+          {tab === 'menus' && (
+            <>
+              <div className="mini-head">
+                <h2>이 가게의 메뉴</h2>
+                <small>메뉴를 눌러 자세한 리뷰를 확인하세요</small>
+              </div>
+              {menus.data?.map(({ menu: m, rating: mr }) => {
+                const soldOut = m.soldOutDates.includes(todayStr)
+                const ended = m.saleStatus === 'discontinued'
+                return (
+                  <div className="menu-row" key={m.id}>
+                    <img src={m.image} alt={m.name} />
+                    <div className="row-info">
+                      <h3>
+                        {m.name} {soldOut && <span className="tag red">오늘 품절</span>}
+                        {ended && <span className="tag gray">판매 종료</span>}
+                        {m.unverified && <span className="tag yellow">확인 전</span>}
+                      </h3>
+                      <p>{soldOut ? '오늘은 준비한 수량이 모두 나갔어요.' : '맛 · 가성비 · 양을 메뉴별로 확인해요.'}</p>
+                      <b>{money(m.priceKrw)}</b>
+                    </div>
+                    <div className="row-rating">
+                      <span className="stars">★</span> <b>{mr.average != null ? score1(mr.average) : `평가 ${mr.raters}명`}</b>
+                      <small>{mr.average != null ? `평가 ${mr.raters}명` : '평점 집계 전'}</small>
+                    </div>
+                    <Link className="btn outline" to={`/menus/${m.id}`}>
+                      메뉴 보기 ↗
+                    </Link>
+                  </div>
+                )
+              })}
+              <div className="notice">‘오늘 품절’은 오늘만 적용돼요. 판매가 종료된 메뉴와 구분합니다.</div>
+            </>
+          )}
+
+          {tab === 'reviews' && (
+            <>
+              <div className="mini-head">
+                <h2>가게에 대한 솔직한 이야기</h2>
+                <small>최신순</small>
+              </div>
+              {reviews.data?.length === 0 && <p className="muted">아직 가게 리뷰가 없어요.</p>}
+              {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reviews.reload} />)}
+            </>
+          )}
+
+          {tab === 'hours' && (
+            <div className="panel">
+              <h2>학기 중 정기 영업시간</h2>
+              <dl className="info-grid">
+                {hoursTable(r).map(([d, h]) => (
+                  <span key={d} style={{ display: 'contents' }}>
+                    <dt>{d}</dt>
+                    <dd>{h}</dd>
+                  </span>
+                ))}
+              </dl>
+              <div className="notice">정보 확인: {dotDate(r.infoVerifiedAt)} · 당일 예외 영업이 있으면 우선 적용해요.</div>
+            </div>
+          )}
+        </section>
+
+        <aside>
+          <div className="panel">
+            <div className="mini-head">
+              <h2>오늘의 영업 안내</h2>
+              <span className={`tag ${today.open ? 'mint' : 'red'}`}>{today.label}</span>
+            </div>
+            <dl className="info-grid">
+              <dt>오늘</dt>
+              <dd>{today.hours || '영업하지 않아요'}</dd>
+              {r.phone && (
+                <>
+                  <dt>전화</dt>
+                  <dd>{r.phone}</dd>
+                </>
+              )}
+              <dt>정보 확인</dt>
+              <dd>{dotDate(r.infoVerifiedAt)}</dd>
+            </dl>
+            <div className="notice">
+              학기 중 영업시간입니다.
+              <br />
+              임시 휴무 등 당일 예외가 우선 적용됩니다.
+            </div>
+            <div className="map" aria-label="가게 위치를 표시한 약도">
+              <span>⌖ {r.name}</span>
+            </div>
+            <div className="line" />
+            <button className="inline-link" onClick={() => setCorrection(true)}>
+              정보가 달라요 · 정정 제보 →
+            </button>
+          </div>
+        </aside>
+      </div>
+      <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ restaurantId: r.id }} />
+    </div>
+  )
+}
