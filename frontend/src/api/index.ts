@@ -1,6 +1,8 @@
-// 백엔드가 준비되면 이 줄만 실제 구현(예: supabaseApi)으로 바꾼다.
+import { createHttpApi } from './http'
 import { mockApi } from './mock'
 import type { HanipApi } from './types'
 
-export const api: HanipApi = mockApi
+const base = import.meta.env.VITE_HANIP_API_BASE?.trim()
+export const isLive = Boolean(base)
+export const api: HanipApi = base ? createHttpApi(base) : mockApi
 export type * from './types'

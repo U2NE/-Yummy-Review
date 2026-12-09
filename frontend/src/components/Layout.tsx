@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from './Logo'
 import { useSession } from '../lib/session'
+import { isLive } from '../api'
 
 // 경로 → 목업의 body[data-screen] 값. home만 밝은 테마, 나머지는 어두운 테마.
 const screenOf = (path: string) => {
@@ -35,16 +36,16 @@ export function Layout() {
             <NavLink to="/" className={exploreActive ? 'active' : ''}>
               메뉴 탐색
             </NavLink>
-            <NavLink to="/compare/1">메뉴 비교</NavLink>
+            {!isLive && <NavLink to="/compare/1">메뉴 비교</NavLink>}
             {staff && <NavLink to={staff.role === 'owner' ? '/owner' : '/admin'}>{staff.role === 'owner' ? '가게 관리' : '운영 관리'}</NavLink>}
           </nav>
           <div className="nav-right">
             <span className="campus">
               단국대 죽전캠퍼스 <span>⌄</span>
             </span>
-            <Link className="btn small ink" to="/write">
+            {!isLive && <Link className="btn small ink" to="/write">
               리뷰 쓰기 ↗
-            </Link>
+            </Link>}
             {staff ? (
               <button
                 className="avatar"
@@ -57,7 +58,7 @@ export function Layout() {
               >
                 {staff.name.slice(0, 1)}
               </button>
-            ) : (
+            ) : !isLive && (
               <Link to="/login" style={{ fontSize: 11, fontWeight: 700, color: '#676f66', whiteSpace: 'nowrap' }}>
                 사장님 로그인
               </Link>

@@ -55,7 +55,7 @@ export function MenuCard({ item }: { item: MenuListItem }) {
       </div>
       <div className="card-body">
         <div className="place-line">
-          ⌖ {restaurant.name} · 도보 {restaurant.walkMinutes}분
+          ⌖ {restaurant.name}{restaurant.walkMinutes === null ? '' : ` · 도보 ${restaurant.walkMinutes}분`}
         </div>
         <div className="card-title">
           <h3>{menu.name}</h3>

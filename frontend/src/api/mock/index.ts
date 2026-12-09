@@ -104,7 +104,7 @@ export const mockApi: HanipApi = {
       .filter((it) => !needle || `${it.menu.name} ${it.restaurant.name}`.includes(needle))
     items = items.sort((a, b) =>
       sort === 'price'
-        ? a.menu.priceKrw - b.menu.priceKrw
+        ? (a.menu.priceKrw ?? Infinity) - (b.menu.priceKrw ?? Infinity)
         : sort === 'reviews'
           ? b.rating.reviewCount - a.rating.reviewCount
           : (b.rating.average ?? 0) - (a.rating.average ?? 0),
@@ -264,7 +264,7 @@ export const mockApi: HanipApi = {
     const m = findMenu(menuId)
     if (!Number.isInteger(priceKrw) || priceKrw < 0) throw new Error('가격은 0 이상의 정수여야 해요.')
     const today = todayKst()
-    if (priceKrw !== m.priceKrw) {
+    if (m.priceKrw !== null && priceKrw !== m.priceKrw) {
       db.priceHistory.push({ menuId, oldPrice: m.priceKrw, newPrice: priceKrw, changedAt: new Date().toISOString(), changedBy: '가게 관리자' })
     }
     m.name = name

@@ -20,7 +20,7 @@ import type {
   StaffUser,
 } from '../types'
 
-export type MenuSort = 'rating' | 'price' | 'reviews'
+export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest'
 
 export interface MenuQuery {
   q?: string

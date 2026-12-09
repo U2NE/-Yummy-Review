@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type MenuSort } from '../api'
+import { api, isLive, type MenuSort } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { MenuCard } from '../components/ui'
 import bowl from '../assets/images/bowl.jpg'
@@ -10,7 +10,7 @@ import cutlet from '../assets/images/cutlet.jpg'
 export default function Home() {
   const [locationId, setLocationId] = useState<number | undefined>()
   const [categoryId, setCategoryId] = useState<number | undefined>()
-  const [sort, setSort] = useState<MenuSort>('rating')
+  const [sort, setSort] = useState<MenuSort>(isLive ? 'latest' : 'rating')
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState('')
   const catalog = useRef<HTMLElement>(null)
@@ -19,6 +19,9 @@ export default function Home() {
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
   const menus = useAsync(() => api.listMenus({ q, categoryId, locationId, sort }), [q, categoryId, locationId, sort])
+  const featured = useAsync(async () => isLive
+    ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
+    : [], [])
 
   return (
     <>
@@ -64,7 +67,16 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <div className="hero-art">
+        {isLive ? (
+          <div className="hero-art">
+            {featured.data?.map(({ menu, restaurant }, index) => (
+              <Link key={menu.id} className={`photo-card ${['back', 'front', 'mini'][index]}`} to={`/menus/${menu.id}`}>
+                <div className="image"><img src={menu.image} alt={menu.name} /></div>
+                <div className="caption"><div><small>{restaurant.name}</small><b>{menu.name}</b></div></div>
+              </Link>
+            ))}
+          </div>
+        ) : <div className="hero-art">
           <Link className="photo-card back" to="/menus/1">
             <div className="image">
               <img src={bowl} alt="제육 비빔밥" />
@@ -103,7 +115,7 @@ export default function Home() {
             추천
           </div>
           <div className="art-scribble">한 입 먹고, 한 줄 남기고 ↗</div>
-        </div>
+        </div>}
       </section>
 
       <section className="catalog" id="catalog" ref={catalog}>
@@ -134,9 +146,9 @@ export default function Home() {
               </button>
             ))}
             <select className="sort" aria-label="메뉴 정렬" value={sort} onChange={(e) => setSort(e.target.value as MenuSort)}>
-              <option value="rating">평점 높은 순</option>
+              {isLive ? <option value="latest">최근 등록 순</option> : <option value="rating">평점 높은 순</option>}
               <option value="price">가격 낮은 순</option>
-              <option value="reviews">리뷰 많은 순</option>
+              {!isLive && <option value="reviews">리뷰 많은 순</option>}
             </select>
           </div>
           <div className="menu-grid">
@@ -144,11 +156,11 @@ export default function Home() {
             {menus.data?.length === 0 && <div className="empty">찾으시는 메뉴가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
             {menus.data?.map((it) => <MenuCard key={it.menu.id} item={it} />)}
           </div>
-          <div className="catalog-note">가게 평점과 메뉴 평점은 따로 보여요. 3명 미만의 평가는 인원만 표시합니다.</div>
+          {!isLive && <div className="catalog-note">가게 평점과 메뉴 평점은 따로 보여요. 3명 미만의 평가는 인원만 표시합니다.</div>}
         </div>
       </section>
 
-      <section className="join-banner">
+      {!isLive && <section className="join-banner">
         <div className="wrap">
           <div>
             <div className="eyebrow">Made for students</div>
@@ -162,7 +174,7 @@ export default function Home() {
             첫 리뷰 남기기 →
           </Link>
         </div>
-      </section>
+      </section>}
     </>
   )
 }

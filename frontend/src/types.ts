@@ -50,14 +50,14 @@ export interface Restaurant {
   id: Id
   name: string
   address: string
-  locationCategoryId: Id
-  walkMinutes: number
+  locationCategoryId: Id | null
+  walkMinutes: number | null
   categoryIds: Id[] // restaurant_categories (M:N)
   tags: string[] // restaurant_tags
   status: RestaurantStatus
   phone?: string
   tagline?: string
-  infoVerifiedAt: IsoDate // R-15 영업 정보 마지막 확인일
+  infoVerifiedAt: IsoDate | null // R-15 영업 정보 마지막 확인일
   hours: RestaurantHours[]
   overrides: DayOverride[]
   images: string[]
@@ -78,8 +78,8 @@ export interface Menu {
   menuTypeId: Id | null
   name: string
   description: string
-  priceKrw: number
-  priceVerifiedAt: IsoDate
+  priceKrw: number | null
+  priceVerifiedAt: IsoDate | null
   saleStatus: SaleStatus
   soldOutDates: IsoDate[] // menu_soldouts
   image: string
@@ -118,7 +118,7 @@ interface ReviewBase {
 export interface MenuReview extends ReviewBase {
   reviewType: 'menu'
   menuId: Id
-  priceAtWrite: number
+  priceAtWrite: number | null
   tasteScore?: number
   valueScore?: number
   portionScore?: number

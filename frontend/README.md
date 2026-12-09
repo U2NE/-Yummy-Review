@@ -1,5 +1,7 @@
 # 한입 (Yummy Review) 프론트엔드
 
+실제 Supabase 가게·메뉴·사진을 보는 방법은 [저장소 실행 안내](../README.md)에 있습니다. 아래 화면·테스트 계정 안내는 샘플 모드 기준입니다.
+
 `Hanip_UI_Mockup.html`의 화면을 React + Vite + TypeScript로 옮긴 것. 데이터는 지금 목(mock)으로 돌고, 백엔드가 준비되면 API 구현만 바꾼다.
 
 ```bash

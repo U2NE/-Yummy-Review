@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs } from '../components/ui'
@@ -23,6 +23,7 @@ function todayInfo(r: Restaurant) {
       ? { open: false, label: '임시 휴무', hours: '' }
       : { open: true, label: '영업 중', hours: `${override.opensAt} – ${override.closesAt} (오늘만)` }
   }
+  if (!r.hours.length) return { open: false, label: '영업시간 정보 없음', hours: '' }
   const weekday = new Date(today + 'T12:00:00Z').getUTCDay() // today는 KST 날짜
   const slots = r.hours.filter((h) => h.season === 'semester' && h.weekday === weekday)
   return slots.length ? { open: true, label: '영업일', hours: slotText(slots) } : { open: false, label: '휴무일', hours: '' }
@@ -33,7 +34,7 @@ function hoursTable(r: Restaurant) {
   for (let d = 1; d <= 7; d++) {
     const wd = d % 7
     const slots = r.hours.filter((h) => h.season === 'semester' && h.weekday === wd)
-    rows.push([`${WEEKDAYS[wd]}요일`, slots.length ? slotText(slots) : '정기 휴무'])
+    rows.push([`${WEEKDAYS[wd]}요일`, slots.length ? slotText(slots) : r.hours.length ? '정기 휴무' : '정보 없음'])
   }
   return rows
 }
@@ -55,11 +56,11 @@ export default function RestaurantPage() {
   return (
     <div className="wrap page">
       <Breadcrumbs items={[{ label: r.name }]} />
-      <div className="restaurant-banner">
+      {r.images.length > 0 && <div className="restaurant-banner">
         {r.images.map((src, i) => (
           <img key={i} src={src} alt={`${r.name} 사진 ${i + 1}`} />
         ))}
-      </div>
+      </div>}
       <div className="restaurant-intro">
         <div>
           <div className="tagrow">
@@ -176,7 +177,7 @@ export default function RestaurantPage() {
             </div>
             <dl className="info-grid">
               <dt>오늘</dt>
-              <dd>{today.hours || '영업하지 않아요'}</dd>
+              <dd>{today.hours || today.label}</dd>
               {r.phone && (
                 <>
                   <dt>전화</dt>
@@ -186,18 +187,18 @@ export default function RestaurantPage() {
               <dt>정보 확인</dt>
               <dd>{dotDate(r.infoVerifiedAt)}</dd>
             </dl>
-            <div className="notice">
+            {r.hours.length > 0 && <div className="notice">
               학기 중 영업시간입니다.
               <br />
               임시 휴무 등 당일 예외가 우선 적용됩니다.
-            </div>
+            </div>}
             <div className="map" aria-label="가게 위치를 표시한 약도">
               <span>⌖ {r.name}</span>
             </div>
-            <div className="line" />
-            <button className="inline-link" onClick={() => setCorrection(true)}>
+            {!isLive && <div className="line" />}
+            {!isLive && <button className="inline-link" onClick={() => setCorrection(true)}>
               정보가 달라요 · 정정 제보 →
-            </button>
+            </button>}
           </div>
         </aside>
       </div>

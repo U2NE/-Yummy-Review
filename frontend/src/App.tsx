@@ -10,8 +10,11 @@ import Login from './pages/Login'
 import Write from './pages/Write'
 import Owner from './pages/Owner'
 import Admin from './pages/Admin'
+import { isLive } from './api'
+import { ErrorBox } from './components/feedback'
 
 export default function App() {
+  const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
   return (
     <SessionProvider>
       <ToastProvider>
@@ -21,12 +24,12 @@ export default function App() {
             <Route path="restaurants/:id" element={<RestaurantPage />} />
             <Route path="menus/:id" element={<MenuPage />} />
             <Route path="compare/:menuId" element={<Compare />} />
-            <Route path="login" element={<Login />} />
-            <Route path="write" element={<Write />} />
-            <Route path="write/:menuId" element={<Write />} />
-            <Route path="reviews/:reviewId/edit" element={<Write />} />
-            <Route path="owner" element={<Owner />} />
-            <Route path="admin" element={<Admin />} />
+            <Route path="login" element={isLive ? unavailable : <Login />} />
+            <Route path="write" element={isLive ? unavailable : <Write />} />
+            <Route path="write/:menuId" element={isLive ? unavailable : <Write />} />
+            <Route path="reviews/:reviewId/edit" element={isLive ? unavailable : <Write />} />
+            <Route path="owner" element={isLive ? unavailable : <Owner />} />
+            <Route path="admin" element={isLive ? unavailable : <Admin />} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

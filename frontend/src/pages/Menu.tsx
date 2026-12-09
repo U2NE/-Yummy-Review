@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs } from '../components/ui'
@@ -45,7 +45,7 @@ export default function MenuPage() {
           <div className="eyebrow coral">Today's good bite</div>
           <h1>{m.name}</h1>
           <Link className="store-link" to={`/restaurants/${r.id}`}>
-            ⌖ {r.name} · 도보 {r.walkMinutes}분　↗
+            ⌖ {r.name}{r.walkMinutes === null ? '' : ` · 도보 ${r.walkMinutes}분`}　↗
           </Link>
           <p className="muted">
             {m.description}
@@ -67,9 +67,9 @@ export default function MenuPage() {
             </div>
           </div>
           <div className="head-actions">
-            <Link className="btn" to={`/write/${m.id}`}>
+            {!isLive && <Link className="btn" to={`/write/${m.id}`}>
               이 메뉴 리뷰 쓰기 ↗
-            </Link>
+            </Link>}
             {menuType && (
               <Link className="btn outline" to={`/compare/${m.id}`}>
                 같은 종류 비교
@@ -112,13 +112,12 @@ export default function MenuPage() {
             </div>
             <div className="notice">
               공개된 리뷰만 집계합니다.
-              <br />
-              같은 회원이 여러 번 리뷰할 수 있어 리뷰 수가 평가 인원보다 많을 수 있어요.
+              {!isLive && <><br />같은 회원이 여러 번 리뷰할 수 있어 리뷰 수가 평가 인원보다 많을 수 있어요.</>}
             </div>
-            <div className="line" />
-            <button className="inline-link" onClick={() => setCorrection(true)}>
+            {!isLive && <div className="line" />}
+            {!isLive && <button className="inline-link" onClick={() => setCorrection(true)}>
               가격이나 메뉴 정보가 다른가요? →
-            </button>
+            </button>}
           </div>
           <div className="panel" style={{ marginTop: 18 }}>
             <div className="eyebrow coral">More bites</div>

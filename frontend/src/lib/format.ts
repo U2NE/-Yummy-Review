@@ -2,14 +2,14 @@ import type { RatingSummary } from '../types'
 
 export const MIN_RATERS = 3 // R-01
 
-export const money = (n: number) => n.toLocaleString('ko-KR') + '원'
+export const money = (n: number | null) => n === null ? '가격 정보 없음' : n.toLocaleString('ko-KR') + '원'
 
 /** 한국 날짜 'YYYY-MM-DD' (당일 품절 판단용) */
 export const todayKst = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date())
 
 /** '2026-11-05' 또는 ISO 시각 → '2026.11.05' */
-export const dotDate = (iso: string) => iso.slice(0, 10).replaceAll('-', '.')
+export const dotDate = (iso: string | null) => iso?.slice(0, 10).replaceAll('-', '.') ?? '정보 없음'
 
 /** ISO 시각 → '2026.11.04 14:20' (KST) */
 export const dotDateTime = (iso: string) => {

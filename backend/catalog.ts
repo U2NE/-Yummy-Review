@@ -1,0 +1,169 @@
+import type { MenuDetail, RatingSummary, Restaurant } from '../frontend/src/types.ts'
+import { ApiError, type Supabase } from './supabase.ts'
+
+const cuisines = new Map([
+  ['KOREAN', '한식'], ['WESTERN', '양식'], ['CHINESE', '중식'], ['JAPANESE', '일식'],
+  ['SNACK', '분식'], ['PUB', '주점'], ['CAFE', '카페'], ['OTHER', '기타'],
+].map(([code, name], index) => [code, { id: index + 1, name }] as const))
+const emptyRating: RatingSummary = { average: null, raters: 0, reviewCount: 0 }
+
+interface RestaurantRow {
+  id: number
+  name: string
+  address: string | null
+  region: string | null
+  description: string | null
+}
+
+interface MenuRow {
+  id: number
+  restaurant_id: number
+  name: string
+  description: string | null
+  price_krw: number | null
+  cuisine_category: string
+  photo_media_id: string | null
+  active: boolean
+}
+
+const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
+
+export function publicId(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 1) throw new ApiError(502, 'INVALID_DATA', '지원하지 않는 데이터 식별자예요.')
+  return value
+}
+
+export function readId(value: string): number {
+  if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new ApiError(400, 'INVALID_INPUT', '식별자가 올바르지 않아요.')
+  }
+  return Number(value)
+}
+
+export function readPage(params: URLSearchParams) {
+  const page = readId(params.get('page') ?? '1')
+  const pageSize = readId(params.get('page_size') ?? '20')
+  if (pageSize > 100 || !Number.isSafeInteger((page - 1) * pageSize)) {
+    throw new ApiError(400, 'INVALID_INPUT', '페이지 범위가 올바르지 않아요.')
+  }
+  return { page, page_size: pageSize, offset: (page - 1) * pageSize }
+}
+
+export function createCatalog(db: Supabase) {
+  let cached: { until: number; data: ReturnType<typeof load> } | undefined
+  async function load() {
+    const [restaurants, menus] = await Promise.all([
+      db.all<RestaurantRow>('restaurants', { select: 'id,name,address,region,description', order: 'id.asc' }),
+      db.all<MenuRow>('menus', {
+        select: 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,active',
+        active: 'eq.true', order: 'id.asc',
+      }),
+    ])
+    const locations = [...new Set(restaurants.map((row) => row.region).filter((region): region is string => Boolean(region?.trim())))]
+      .sort((a, b) => a.localeCompare(b, 'ko')).map((name, index) => ({ id: index + 1, name }))
+    const locationIds = new Map(locations.map(({ id, name }) => [name, id]))
+    const foods = [...new Set(menus.map((menu) => menu.cuisine_category))]
+      .map((key) => cuisines.get(key)).filter((entry) => entry != null).sort((a, b) => a.id - b.id)
+    const restaurantCategories = new Map<number, Set<number>>()
+    for (const menu of menus) {
+      const id = cuisines.get(menu.cuisine_category)?.id
+      if (id == null) continue
+      const categories = restaurantCategories.get(menu.restaurant_id) ?? new Set<number>()
+      categories.add(id)
+      restaurantCategories.set(menu.restaurant_id, categories)
+    }
+    const restaurantById = new Map(restaurants.map((row): [number, Restaurant] => [row.id, {
+      id: publicId(row.id), name: row.name, address: row.address ?? '', tagline: row.description ?? undefined,
+      locationCategoryId: row.region ? locationIds.get(row.region) ?? null : null,
+      categoryIds: [...(restaurantCategories.get(row.id) ?? [])],
+      walkMinutes: null, tags: [], status: 'open', infoVerifiedAt: null, hours: [], overrides: [], images: [],
+    }]))
+    return { locations, foods, menus, restaurantById }
+  }
+
+  function snapshot() {
+    if (cached && cached.until > Date.now()) return cached.data
+    const data = load().catch((error: unknown) => {
+      if (cached?.data === data) cached = undefined
+      throw error
+    })
+    cached = { until: Date.now() + 10_000, data }
+    return data
+  }
+
+  async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[]) {
+    const mediaIds = [...new Set(rows.map((row) => row.photo_media_id).filter((id) => id != null))]
+    const photos = await db.signedImages(mediaIds).catch(() => new Map<string, string>())
+    return rows.map((row): MenuDetail => {
+      const restaurant = data.restaurantById.get(row.restaurant_id)
+      if (!restaurant) throw missing()
+      return {
+        menu: {
+          id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
+          priceKrw: row.price_krw, priceVerifiedAt: null, image: photos.get(row.photo_media_id ?? '') ?? '',
+          saleStatus: 'on_sale', menuTypeId: null, soldOutDates: [], unverified: false,
+        },
+        restaurant, locationName: data.locations.find((item) => item.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
+        categoryName: cuisines.get(row.cuisine_category)?.name ?? '기타',
+        rating: emptyRating,
+        aspectAverages: { taste: null, value: null, portion: null }, menuType: null,
+      }
+    })
+  }
+
+  return {
+    async categories() {
+      const { locations, foods } = await snapshot()
+      return { locations, foods, menu_types: [], tags: [] }
+    },
+    async homeStats() {
+      const data = await snapshot()
+      return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: 0 }
+    },
+    async listMenus(params: URLSearchParams, restaurantId?: number) {
+      const { page, page_size, offset } = readPage(params)
+      const search = params.get('q')?.trim().toLocaleLowerCase('ko') ?? ''
+      const location = params.has('location_id') ? readId(params.get('location_id')!) : null
+      const food = params.has('food_category_id') ? readId(params.get('food_category_id')!) : null
+      const sort = params.get('sort') ?? 'latest'
+      if (search.length > 100 || !['latest', 'price_asc', 'rating_desc', 'reviews_desc'].includes(sort)) {
+        throw new ApiError(400, 'INVALID_INPUT', '검색 또는 정렬 조건이 올바르지 않아요.')
+      }
+      const data = await snapshot()
+      if (restaurantId !== undefined && !data.restaurantById.has(restaurantId)) throw missing()
+      const rows = data.menus.filter((row) => {
+        const restaurant = data.restaurantById.get(row.restaurant_id)
+        return restaurant && (restaurantId == null || restaurant.id === restaurantId)
+          && (location == null || restaurant.locationCategoryId === location)
+          && (food == null || cuisines.get(row.cuisine_category)?.id === food)
+          && (!search || `${row.name} ${restaurant.name}`.toLocaleLowerCase('ko').includes(search))
+      })
+      rows.sort((a, b) => {
+        if (sort === 'price_asc') return (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity) || a.id - b.id
+        return b.id - a.id
+      })
+      const visible = rows.slice(offset, offset + page_size)
+      return {
+        data: await cards(data, visible),
+        meta: { page, page_size, total: rows.length },
+      }
+    },
+    async menu(id: number) {
+      const data = await snapshot()
+      const row = data.menus.find((menu) => menu.id === id)
+      if (!row) throw missing()
+      const [card] = await cards(data, [row])
+      return card
+    },
+    async restaurant(id: number) {
+      const data = await snapshot()
+      const restaurant = data.restaurantById.get(id)
+      if (!restaurant) throw missing()
+      return {
+        restaurant, rating: emptyRating,
+        locationName: data.locations.find((location) => location.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
+        categoryNames: data.foods.filter((food) => restaurant.categoryIds.includes(food.id)).map((food) => food.name),
+      }
+    },
+  }
+}

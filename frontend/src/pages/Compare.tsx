@@ -94,7 +94,7 @@ export default function Compare() {
         {row('현재 가격', (p) => (
           <>
             <strong>{money(p.menu.priceKrw)}</strong>
-            {p.menu.priceKrw === cheapest && <span className="best">가장 저렴</span>}
+            {cheapest !== null && p.menu.priceKrw === cheapest && <span className="best">가장 저렴</span>}
           </>
         ))}
         {row('전체 평점', (p) => (

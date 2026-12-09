@@ -1,0 +1,12 @@
+{
+  "name": "hanip-api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file=.env.local server.ts",
+    "start": "node server.ts"
+  }
+}
