@@ -1,4 +1,4 @@
-import { ApiError, type Supabase } from './supabase.ts'
+import { ApiError, validMediaId, type Supabase } from './supabase.ts'
 import type { SaleStatus } from '../frontend/src/types.ts'
 import { readId } from './catalog.ts'
 
@@ -61,23 +61,26 @@ export function createManagement(db: Supabase) {
     },
     async save(restaurantId: number | null, menuId: number | null, input: Record<string, unknown>, token: string | undefined) {
       const { name, price_krw: price, sale_status: saleStatus, soldout_today: soldout,
-        expected_updated_at: updatedAt, cuisine_category: category, menu_type_id: type, portion } = input
+        expected_updated_at: updatedAt, cuisine_category: category, menu_type_id: type, portion, photo_id: photo } = input
       if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 160
         || typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 2_147_483_647
         || (saleStatus !== 'on_sale' && saleStatus !== 'discontinued' && saleStatus !== 'unreleased')
         || typeof soldout !== 'boolean' || (soldout && saleStatus !== 'on_sale')
+        || (photo != null && !validMediaId(photo))
         || (portion != null && (typeof portion !== 'string' || [...portion.trim()].length > 80))
         || (menuId !== null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))
         || (category !== undefined && (typeof category !== 'string'
           || !['KOREAN', 'WESTERN', 'CHINESE', 'JAPANESE', 'SNACK', 'PUB', 'CAFE', 'OTHER'].includes(category)))) {
         throw new ApiError(422, 'INVALID_INPUT', '메뉴 이름, 가격과 판매 상태를 확인해 주세요.')
       }
-      return db.rpc<object>('hanip_save_menu_with_type', {
+      const args = {
         p_restaurant_id: restaurantId, p_menu_id: menuId, p_expected_updated_at: updatedAt ?? null,
         p_name: name.trim(), p_price: price, p_sale_status: saleStatus, p_soldout_today: soldout, p_category: category ?? null,
         p_set_type: type !== undefined, p_menu_type_id: type == null ? null : readId(String(type)),
         p_set_portion: portion !== undefined, p_portion: portion ?? null,
-      }, token)
+      }
+      return photo === undefined ? db.rpc<object>('hanip_save_menu_with_type', args, token)
+        : db.rpc<object>('hanip_managed_menu_save_photo', { ...args, p_set_photo: true, p_photo_id: photo }, token)
     },
     changeMenuType(id: number | null, name: unknown, remove: boolean, token?: string) {
       if (!remove && (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 80)) {

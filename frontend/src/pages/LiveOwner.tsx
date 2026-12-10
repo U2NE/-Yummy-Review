@@ -4,11 +4,12 @@ import { managementApi, managedStatuses, menuCategories } from '../api/managemen
 import { hasLiveReviewMedia } from '../api/reviews'
 import { api } from '../api'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
+import { ReviewPhotoInput } from '../components/ReviewPhotoInput'
 import { Breadcrumbs } from '../components/ui'
 import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, dotDateTime, money, todayKst } from '../lib/format'
-import type { Id, Menu, Restaurant } from '../types'
+import type { Id, Menu, Restaurant, ReviewPhoto } from '../types'
 import OwnerHours from './OwnerHours'
 import OwnerReviews from './OwnerReviews'
 import OwnerManagers from './OwnerManagers'
@@ -143,6 +144,9 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
   const [category, setCategory] = useState<typeof menuCategories[number][0]>('OTHER')
   const [typeId, setTypeId] = useState(menu?.menuTypeId ?? null)
   const [portion, setPortion] = useState(menu?.portion ?? '')
+  const [photos, setPhotos] = useState<ReviewPhoto[]>(menu?.catalogPhoto ? [menu.catalogPhoto] : [])
+  const [photoChanged, setPhotoChanged] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [soldout, setSoldout] = useState(() => menu?.soldOutDates.includes(todayKst()) ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -151,7 +155,7 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
   const types = useAsync(api.listMenuTypes, [])
 
   async function submit() {
-    if (busy || !price || !name.trim()) return
+    if (busy || uploading || !price || !name.trim()) return
     setBusy(true)
     setError('')
     try {
@@ -159,6 +163,7 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
         name: name.trim(), price_krw: Number(price), sale_status: status,
         soldout_today: status === 'on_sale' && soldout, cuisine_category: menu ? undefined : category,
         menu_type_id: typeId, portion: portion.trim() || null,
+        photo_id: photoChanged ? photos[0]?.id ?? null : undefined,
       })
       toast(menu ? '변경 내용을 저장했어요.' : '메뉴를 추가했어요.')
       onSaved()
@@ -199,11 +204,16 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
         <div className="field"><label htmlFor="manage-portion">제공량</label>
           <input id="manage-portion" maxLength={80} value={portion} onChange={(event) => setPortion(event.target.value)} placeholder="예: 2인분" />
         </div>
+        {hasLiveReviewMedia && <fieldset disabled={busy}>
+          {photos.length === 0 && menu?.image && <div className="review-thumbs"><img src={menu.image} alt="기존 메뉴 사진" /></div>}
+          <ReviewPhotoInput photos={photos} max={1} uploading={uploading} onUploading={setUploading}
+            purpose={{ restaurantId, memberSubmission: false }} onChange={(value) => { setPhotos(value); setPhotoChanged(true) }} />
+        </fieldset>}
         {status === 'on_sale' && <label className="checkline"><input type="checkbox" checked={soldout} onChange={(event) => setSoldout(event.target.checked)} />오늘 품절</label>}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button className="btn outline" type="button" disabled={busy} onClick={onCancel}>취소</button>
-          <button className="btn" disabled={busy || !name.trim() || !price}>{busy ? '저장 중…' : '저장하기'}</button>
+          <button className="btn outline" type="button" disabled={busy || uploading} onClick={onCancel}>취소</button>
+          <button className="btn" disabled={busy || uploading || !name.trim() || !price}>{busy ? '저장 중…' : '저장하기'}</button>
         </div>
       </form>
       {menu && <section>

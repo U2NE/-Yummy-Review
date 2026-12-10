@@ -3,6 +3,7 @@ import { ApiError, reviewPhotoBucket, validMediaId, type Supabase } from './supa
 
 const maxBytes = 10 * 1024 * 1024
 const imageTypes = new Map([['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp']])
+type UploadPurpose = 'review' | 'evidence' | { restaurantId: number; memberSubmission: boolean }
 
 async function readPhoto(request: IncomingMessage) {
   const chunks: Buffer[] = []
@@ -50,7 +51,7 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
 
   return {
     cleanup,
-    async upload(request: IncomingMessage, token: string | undefined, evidence = false) {
+    async upload(request: IncomingMessage, token: string | undefined, purpose: UploadPurpose) {
       const format = imageTypes.get(request.headers['content-type'] ?? '')
       if (!format) throw new ApiError(415, 'INVALID_PHOTO', 'JPEG, PNG 또는 WebP 사진만 올릴 수 있어요.')
       if (Number(request.headers['content-length']) > maxBytes) {
@@ -59,8 +60,11 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
       if (uploads >= 3) throw new ApiError(429, 'MEDIA_RATE_LIMIT', '잠시 뒤에 사진을 다시 올려 주세요.')
       uploads++
       try {
-        const id = await db.rpc<string>(evidence ? 'hanip_begin_evidence_media' : 'hanip_begin_review_media', {
+        const rpc = typeof purpose === 'object' ? 'hanip_begin_catalog_media'
+          : purpose === 'evidence' ? 'hanip_begin_evidence_media' : 'hanip_begin_review_media'
+        const id = await db.rpc<string>(rpc, {
           p_rights_confirmed: request.headers['x-hanip-photo-rights'] === 'confirmed',
+          ...(typeof purpose === 'object' ? { p_restaurant_id: purpose.restaurantId, p_member_submission: purpose.memberSubmission } : {}),
         }, token)
         const bytes = await normalizeReviewPhoto(await readPhoto(request), format)
         await serverDb.request(`/storage/v1/object/${reviewPhotoBucket}/${id}.webp`, {

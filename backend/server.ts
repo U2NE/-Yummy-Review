@@ -10,6 +10,7 @@ import { createHoursManagement } from './hours.ts'
 import { createRestaurantRequests } from './restaurant-requests.ts'
 import { createReviewMedia } from './review-media.ts'
 import { createCorrections } from './corrections.ts'
+import { createMenuContributions } from './menu-contributions.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -25,6 +26,7 @@ const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 const restaurantRequests = reviews && createRestaurantRequests(db, catalog)
 const corrections = reviews && createCorrections(db)
+const menuContributions = reviews && createMenuContributions(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
 const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && serverKey
   ? createReviewMedia(db, createSupabase(SUPABASE_URL, serverKey, serverKey)) : undefined
@@ -49,7 +51,8 @@ const server = createServer(async (request, response) => {
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
         || (resource === 'admin' && id === 'categories' && child === 'menu_types'))) && !(moderation && resource === 'admin')
-        && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests'))) {
+        && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests')
+        && !(menuContributions && resource === 'admin' && id === 'menu-contributions'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
     if (restaurantRequests) {
@@ -80,7 +83,12 @@ const server = createServer(async (request, response) => {
     }
     if (reviews) {
       if (reviewMedia && (resource === 'review-media' || resource === 'correction-evidence') && method === 'POST' && !id) {
-        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request), resource === 'correction-evidence') })
+        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request), resource === 'correction-evidence' ? 'evidence' : 'review') })
+      }
+      if (reviewMedia && resource === 'catalog-media' && method === 'POST' && id && !child) {
+        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request), {
+          restaurantId: readId(id), memberSubmission: url.searchParams.get('type') === 'contribution',
+        }) })
       }
       if (resource === 'me' && id === 'drafts') {
         const token = accessToken(request)
@@ -130,6 +138,22 @@ const server = createServer(async (request, response) => {
       }
       if (id === 'corrections' && !child && method === 'GET' && (resource === 'me' || resource === 'admin')) {
         return send(response, 200, await corrections.list(resource === 'me' ? 'mine' : 'admin', null, url.searchParams, accessToken(request)))
+      }
+    }
+    if (menuContributions) {
+      if (resource === 'menu-contributions' && method === 'POST' && !id) {
+        const data = await menuContributions.submit(await readJson(request), accessToken(request))
+        catalog.invalidate()
+        return send(response, 201, { data })
+      }
+      if (resource === 'admin' && id === 'menu-contributions') {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) return send(response, 200, await menuContributions.list(url.searchParams, token))
+        if (method === 'POST' && child && extra === 'decision') {
+          await menuContributions.decide(readId(child), await readJson(request), token)
+          catalog.invalidate()
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
       }
     }
     if (management && resource === 'owner' && id === 'restaurants' && method === 'GET') {

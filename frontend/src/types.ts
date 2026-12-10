@@ -104,6 +104,7 @@ export interface Menu {
   saleStatus: SaleStatus
   soldOutDates: IsoDate[] // menu_soldouts
   image: string
+  catalogPhoto?: ReviewPhoto
   instagramPostCode?: string
   unverified: boolean // W-03 사용자가 추가한 '확인 전' 메뉴
   recommended?: boolean

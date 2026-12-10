@@ -144,6 +144,9 @@ export default function RestaurantPage() {
             <>
               <div className="mini-head">
                 <h2>{menuArchive ? '이전 메뉴 기록' : '이 가게의 메뉴'}</h2>
+                {hasLiveReviewMedia && !menuArchive && <Link className="btn outline" to={`/write/add-menu?restaurant=${r.id}`}>
+                  목록에 없는 메뉴 추가 ↗
+                </Link>}
               </div>
               {menus.error && <ErrorBox error={menus.error} />}
               {!menus.data && !menus.error && <Loading />}

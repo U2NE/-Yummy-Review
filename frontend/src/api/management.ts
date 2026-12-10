@@ -20,6 +20,7 @@ interface MenuInput {
   cuisine_category?: typeof menuCategories[number][0]
   menu_type_id?: Id | null
   portion?: string | null
+  photo_id?: string | null
 }
 
 interface PriceChange {

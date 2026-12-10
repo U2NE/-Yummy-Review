@@ -59,6 +59,7 @@ interface ReviewPage {
 }
 
 export type DraftInput = Omit<MenuReviewInput, 'overallScore'> & { overallScore: number | null }
+export type PhotoPurpose = 'review' | 'evidence' | { restaurantId: Id; memberSubmission: boolean }
 export interface ReviewDraft {
   id: string
   menu_id: string
@@ -152,9 +153,12 @@ export const reviewsApi = {
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
   },
-  async uploadPhoto(file: File, purpose: 'review' | 'evidence') {
+  async uploadPhoto(file: File, purpose: PhotoPurpose) {
     const access = await token(true)
-    return (await request<{ data: ReviewPhoto }>(base, purpose === 'evidence' ? '/correction-evidence' : '/review-media', {
+    const path = typeof purpose === 'object'
+      ? `/catalog-media/${purpose.restaurantId}${purpose.memberSubmission ? '?type=contribution' : ''}`
+      : purpose === 'evidence' ? '/correction-evidence' : '/review-media'
+    return (await request<{ data: ReviewPhoto }>(base, path, {
       method: 'POST', body: file,
       headers: { authorization: `Bearer ${access}`, 'content-type': file.type, 'x-hanip-photo-rights': 'confirmed' },
     })).data

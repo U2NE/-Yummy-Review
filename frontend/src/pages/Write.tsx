@@ -33,6 +33,7 @@ function PickMenu() {
       <Breadcrumbs items={[{ label: '리뷰 작성' }]} />
       <PageHeading eyebrow="Leave a little honesty" title="어떤 메뉴를 먹었나요?" sub="리뷰를 남길 메뉴를 골라 주세요." />
       {hasLiveReviews && <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>}
+      {hasLiveReviewMedia && <Link className="inline-link" to="/write/add-menu">목록에 없는 메뉴 추가 →</Link>}
       <div className="panel">
         {menus.data?.map(({ menu: m, restaurant: r }) => (
           <div className="menu-row" key={m.id}>

@@ -27,6 +27,7 @@ import AdminMenuTypes from './pages/AdminMenuTypes'
 import NewRestaurantReview from './pages/RestaurantReviewForm'
 import { AdminRestaurantRequests, MyRestaurantRequests, NewRestaurantRequest } from './pages/RestaurantRequests'
 import { AdminCorrections, MyCorrections } from './pages/LiveCorrections'
+import { AdminMenuContributions, MenuContribution } from './pages/MenuContribution'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="reset-password" element={hasLiveAuth ? <AccountPassword /> : unavailable} />
             <Route path="account/password" element={hasLiveAuth ? <AccountPassword update /> : unavailable} />
             <Route path="write" element={write} />
+            <Route path="write/add-menu" element={hasLiveReviewMedia ? <RequireMember school><MenuContribution /></RequireMember> : unavailable} />
             <Route path="write/:menuId" element={write} />
             <Route path="write/restaurant/:restaurantId" element={hasLiveReviews ? <RequireMember school><NewRestaurantReview /></RequireMember> : unavailable} />
             <Route path="reviews/:reviewId/edit" element={edit} />
@@ -62,6 +64,7 @@ export default function App() {
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
             <Route path="admin/corrections" element={hasLiveManagement && hasLiveReviewMedia ? <RequireMember><AdminCorrections /></RequireMember> : unavailable} />
+            <Route path="admin/menu-contributions" element={hasLiveReviewMedia ? <RequireMember><AdminMenuContributions /></RequireMember> : unavailable} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

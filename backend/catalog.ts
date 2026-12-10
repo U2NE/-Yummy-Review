@@ -166,25 +166,38 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
 
   async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[], summaries?: Awaited<ReturnType<Reviews['ratings']>>, token?: string) {
     const mediaIds = [...new Set(rows.map((row) => row.photo_media_id).filter((id) => id != null))]
-    const [photos, operations] = await Promise.all([
+    const metadata = new Map<number, { photo_id: string | null; unverified: boolean }>()
+    async function catalogPhotos() {
+      for (let offset = 0; offset < rows.length; offset += 100) {
+        const values = await db.rpc<Array<{ menu_id: number; photo_id: string | null; unverified: boolean }>>(
+          'hanip_menu_catalog_metadata', { p_ids: rows.slice(offset, offset + 100).map(({ id }) => id) }, token)
+        for (const value of values) metadata.set(value.menu_id, value)
+      }
+      return db.signReviewPhotos([...new Set([...metadata.values()].flatMap(({ photo_id }) => photo_id ? [photo_id] : []))], token)
+    }
+    const [photos, operations, newPhotos] = await Promise.all([
       db.signedImages(mediaIds).catch(() => new Map<string, string>()),
       management?.operations(rows.map((row) => row.id), token),
+      catalogPhotos().catch(() => new Map<string, string>()),
     ])
     return rows.map((row): MenuDetail => {
       const restaurant = data.restaurantById.get(row.restaurant_id)
       if (!restaurant) throw missing()
       const summary = summaries?.get(row.id)
       const state = operations?.get(row.id)
+      const photoId = metadata.get(row.id)?.photo_id
+      const photo = photoId ? { id: photoId, url: newPhotos.get(photoId) ?? '' } : undefined
       const type = row.hanip_menu_type_id === null ? null : data.menuTypes.get(row.hanip_menu_type_id) ?? null
       return {
         menu: {
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
           priceKrw: row.price_krw, priceVerifiedAt: state?.price_verified_at ?? null,
-          image: photos.get(row.photo_media_id ?? '') ?? '', updatedAt: row.updated_at,
-          instagramPostCode: row.hanip_instagram_post_code ?? undefined,
+          image: photo?.url || photos.get(row.photo_media_id ?? '') || '', updatedAt: row.updated_at,
+          catalogPhoto: photo,
+          instagramPostCode: photo?.url ? undefined : row.hanip_instagram_post_code ?? undefined,
           saleStatus: state?.sale_status ?? (row.active ? 'on_sale' : 'discontinued'), menuTypeId: type?.id ?? null,
           portion: row.hanip_portion ?? undefined,
-          soldOutDates: state?.soldout_on ? [state.soldout_on] : [], unverified: false,
+          soldOutDates: state?.soldout_on ? [state.soldout_on] : [], unverified: metadata.get(row.id)?.unverified ?? false,
         },
         restaurant: { ...restaurant, todayHours: todayHours(restaurant.hours, restaurant.overrides, data.seasons) },
         locationName: data.locations.find((item) => item.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
