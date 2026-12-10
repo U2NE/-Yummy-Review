@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { menuCategories } from '../api/management'
+import { hasLiveManagement, menuCategories } from '../api/management'
 import { restaurantRequestsApi, type RestaurantRequest } from '../api/restaurant-requests'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
@@ -24,7 +24,7 @@ export function NewRestaurantRequest() {
     const text = (name: string) => String(form.get(name) ?? '').trim()
     const selected = form.getAll('food').map(Number)
     const solo = text('solo')
-    if (!selected.length) { setError('음식 분류를 하나 이상 골라 주세요.'); return }
+    if (!selected.length || selected.length > 8) { setError('음식 분류를 1개부터 8개까지 골라 주세요.'); return }
     setBusy(true)
     setError('')
     try {
@@ -60,10 +60,11 @@ export function NewRestaurantRequest() {
         <div className="field"><label htmlFor="request-walk">단국대 정문에서 도보 (분)</label>
           <input id="request-walk" name="walk" type="number" min={0} max={2147483647} step={1} required />
         </div>
-        <fieldset className="hours-fields"><legend>음식 분류 (1개 이상)</legend>
+        <fieldset className="hours-fields"><legend>음식 분류 (1~8개)</legend>
           {categories.data[1].map((item) => <label className="checkline" key={item.id}>
             <input type="checkbox" name="food" value={item.id} />{item.name}</label>)}
         </fieldset>
+        {hasLiveManagement && <Link className="inline-link" to="/me/category-suggestions">목록에 없는 분류 건의 →</Link>}
         <div className="field"><label htmlFor="request-phone">대표 전화 (선택)</label><input id="request-phone" name="phone" type="tel" maxLength={32} /></div>
         <div className="field"><label htmlFor="request-solo">혼자 방문하기</label>
           <select id="request-solo" name="solo" defaultValue=""><option value="">정보 없음</option><option value="yes">가능</option><option value="no">어려움</option></select>

@@ -12,6 +12,7 @@ import { createReviewMedia } from './review-media.ts'
 import { createCorrections } from './corrections.ts'
 import { createMenuContributions } from './menu-contributions.ts'
 import { createOwnerRequests } from './owner-requests.ts'
+import { createCategorySuggestions } from './category-suggestions.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -29,6 +30,7 @@ const restaurantRequests = reviews && createRestaurantRequests(db)
 const corrections = reviews && createCorrections(db)
 const menuContributions = reviews && createMenuContributions(db)
 const ownerRequests = management && createOwnerRequests(db)
+const categorySuggestions = management && createCategorySuggestions(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
 const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && serverKey
   ? createReviewMedia(db, createSupabase(SUPABASE_URL, serverKey, serverKey)) : undefined
@@ -55,6 +57,7 @@ const server = createServer(async (request, response) => {
         || (resource === 'admin' && id === 'categories'))) && !(moderation && resource === 'admin')
         && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests')
         && !(ownerRequests && resource === 'admin' && id === 'owner-requests')
+        && !(categorySuggestions && resource === 'admin' && id === 'category-suggestions')
         && !(menuContributions && resource === 'admin' && id === 'menu-contributions'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
@@ -87,6 +90,21 @@ const server = createServer(async (request, response) => {
       if (resource === 'admin' && id === 'owner-requests' && child && extra === 'decision' && method === 'POST') {
         const token = accessToken(request)
         return send(response, 200, { data: await ownerRequests.decide(readId(child), await readJson(request), token) })
+      }
+    }
+    if (categorySuggestions) {
+      if (resource === 'category-suggestions' && !id && method === 'POST') {
+        const token = accessToken(request)
+        return send(response, 201, { data: await categorySuggestions.submit(await readJson(request), token) })
+      }
+      if (id === 'category-suggestions' && !child && method === 'GET' && (resource === 'me' || resource === 'admin')) {
+        return send(response, 200, await categorySuggestions.list(resource === 'admin', url.searchParams, accessToken(request)))
+      }
+      if (resource === 'admin' && id === 'category-suggestions' && child && extra === 'resolve' && method === 'POST') {
+        const token = accessToken(request)
+        const data = await categorySuggestions.resolve(readId(child), await readJson(request), token)
+        catalog.invalidate()
+        return send(response, 200, { data })
       }
     }
     if (method === 'GET' && resource === 'me' && !id) {

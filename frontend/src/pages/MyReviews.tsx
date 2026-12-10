@@ -24,6 +24,7 @@ export default function MyReviews() {
         <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
         <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
         {hasLiveManagement && <Link className="inline-link" to="/me/owner-requests">내 사장 연결 신청 →</Link>}
+        {hasLiveManagement && <Link className="inline-link" to="/me/category-suggestions">내 분류 건의 →</Link>}
         {hasLiveReviewMedia && <Link className="inline-link" to="/me/corrections">내 정정 제보 →</Link>}
       </div>
       {hasLiveManagement && member && <details className="panel">
