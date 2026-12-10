@@ -79,6 +79,8 @@ API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 �
 
 [계정 정지 이의제기 마이그레이션](supabase/migrations/20261211015000_hanip_account_appeals.sql)을 적용하면 정지된 회원이 내 계정 조치에서 이의를 제기할 수 있습니다. 운영팀이 이의를 인정하면 해당 정지를 해제하고 처리 사유를 기록합니다. 이후에 시행된 별도 정지 조치는 해당 조치에서 검토합니다.
 
+[가게·신고 통계 마이그레이션](supabase/migrations/20261211016000_hanip_restaurant_insights.sql)을 적용하면 가게 관리자가 메뉴별 평점, 최근 7일 평가 인원, 주간 평점과 후기에 자주 나온 표현을 볼 수 있습니다. 운영팀은 한국 시간 기준 월별 신고 사유, 리뷰 조치와 신고가 접수된 가게·계정을 확인할 수 있습니다.
+
 [답글 신고 마이그레이션](supabase/migrations/20261211004000_hanip_reply_reports.sql)을 적용하면 로그인한 회원이 사장 답글을 신고할 수 있습니다. 관리자는 신고 당시 답글과 신고 사유를 확인하고 해당 답글을 처리합니다. 답글 신고는 리뷰 공개 상태나 평점에 영향을 주지 않습니다.
 
 [리뷰 사진 마이그레이션](supabase/migrations/20261211005000_hanip_review_media.sql)을 적용하고 `backend`에서 `npm ci`를 실행합니다. 백엔드에 `SUPABASE_SECRET_KEY`와 `HANIP_REVIEW_MEDIA_ENABLED=true`를, 프런트에 `VITE_HANIP_REVIEW_MEDIA_ENABLED=true`를 설정하면 사진을 첨부할 수 있습니다. 서버는 JPEG·PNG·WebP를 장당 10MB까지 받아 메타데이터를 제거한 WebP로 비공개 저장소에 저장합니다. 메뉴 초안과 리뷰에 최대 5장까지 첨부할 수 있고, 게시물의 공개 상태와 요청자 권한에 따라 단기 사진 URL을 발급합니다. 첨부하지 않은 사진은 24시간이 지나면 백엔드에서 정리합니다.

@@ -45,7 +45,20 @@ interface RatingHoldRow {
   overdue: boolean
 }
 
+interface ReportStats {
+  month: string
+  reports: number
+  report_reasons: Array<{ reason_code: Reason; count: number }>
+  review_actions: Array<{ action: Action | 'temp_hide' | 'restore'; count: number }>
+  top_restaurants: Array<{ restaurant_id: string; name: string; count: number }>
+  top_members: Array<{ user_id: string; nickname: string; count: number }>
+  promotion_candidates: Array<{ user_id: string; nickname: string; count: number; reporters: number }>
+}
+
 export const moderationApi = {
+  async stats(month: string) {
+    return (await accountRequest<{ data: ReportStats }>(`/admin/stats?${new URLSearchParams({ month })}`)).data
+  },
   async ratingHolds(page: number) {
     const result = await accountRequest<{ data: RatingHoldRow[]; meta: { total: number; page_size: number } }>(`/admin/rating-holds?page=${page}`)
     return { ...result, data: result.data.map((row) => ({ ...row, review: fromRow(row.review) })) }

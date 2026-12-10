@@ -1,6 +1,7 @@
 import { ApiError, validUuid, type Supabase } from './supabase.ts'
 import type { SaleStatus } from '../frontend/src/types.ts'
 import { readId } from './catalog.ts'
+import { validDate } from './hours.ts'
 
 interface Access {
   is_server_admin: boolean
@@ -43,6 +44,13 @@ export function createManagement(db: Supabase) {
 
   return {
     access,
+    insights(restaurantId: number, params: URLSearchParams, token?: string) {
+      const from = params.get('from'), to = params.get('to')
+      if (!validDate(from) || !validDate(to) || from > to) {
+        throw new ApiError(422, 'INVALID_INPUT', '통계 조회 기간을 확인해 주세요.')
+      }
+      return db.rpc('hanip_restaurant_insights', { p_restaurant_id: restaurantId, p_from: from, p_to: to }, token)
+    },
     async requireRestaurant(restaurantId: number, token: string | undefined) {
       const roles = await access(token)
       if (!roles.is_server_admin && !roles.managed_restaurant_ids.includes(restaurantId)) {

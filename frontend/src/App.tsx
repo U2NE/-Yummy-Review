@@ -33,6 +33,7 @@ import AdminRatingHolds from './pages/AdminRatingHolds'
 import { AdminCategorySuggestions, MyCategorySuggestions } from './pages/CategorySuggestions'
 import { AdminAccountAppeals, AdminReviewAppeals, MyAccountAppeals, MyReviewAppeals } from './pages/ReviewAppeals'
 import { AdminAccountActions, MyAccountActions } from './pages/AccountActions'
+import AdminReportStats from './pages/AdminReportStats'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -76,6 +77,7 @@ export default function App() {
             <Route path="admin/appeals" element={hasLiveModeration ? <RequireMember><AdminReviewAppeals /></RequireMember> : unavailable} />
             <Route path="admin/account-actions" element={hasLiveModeration ? <RequireMember><AdminAccountActions /></RequireMember> : unavailable} />
             <Route path="admin/account-appeals" element={hasLiveModeration ? <RequireMember><AdminAccountAppeals /></RequireMember> : unavailable} />
+            <Route path="admin/stats" element={hasLiveModeration ? <RequireMember><AdminReportStats /></RequireMember> : unavailable} />
             <Route path="admin/service-seasons" element={hasLiveManagement ? <RequireMember><AdminSeasons /></RequireMember> : unavailable} />
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="admin/categories/locations" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="locations" /></RequireMember> : unavailable} />

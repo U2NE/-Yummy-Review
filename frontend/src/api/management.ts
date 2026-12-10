@@ -63,7 +63,17 @@ export interface RestaurantManager {
   phone_verified_at: string | null
 }
 
+export interface RestaurantInsights {
+  menus: Array<{ menu_id: string; name: string; rating: number | null; rater_count: number; review_count: number }>
+  popular: Array<{ menu_id: string; name: string; rater_count: number }>
+  weekly: Array<{ week_start: string; review_type: 'restaurant' | 'menu'; menu_id: string | null; rating: number | null; rater_count: number }>
+  phrases: Array<{ text: string; count: number }>
+}
+
 export const managementApi = {
+  async insights(id: Id, from: string, to: string) {
+    return (await accountRequest<{ data: RestaurantInsights }>(`/manage/restaurants/${id}/stats?${new URLSearchParams({ from, to })}`)).data
+  },
   async restaurants() {
     return (await accountRequest<{ data: Restaurant[] }>('/owner/restaurants')).data
   },

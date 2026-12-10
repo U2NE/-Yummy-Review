@@ -1,4 +1,5 @@
 import { readId, readPage } from './catalog.ts'
+import { validDate } from './hours.ts'
 import { ApiError, type Supabase } from './supabase.ts'
 
 const reasons = new Set(['abuse', 'privacy', 'promotion', 'false_info', 'other'])
@@ -13,6 +14,12 @@ export function createModeration(db: Supabase) {
   }
 
   return {
+    stats(params: URLSearchParams, token?: string) {
+      const month = params.get('month')
+      const date = `${month ?? ''}-01`
+      if (!validDate(date)) throw new ApiError(422, 'INVALID_INPUT', '신고 통계를 조회할 월을 확인해 주세요.')
+      return db.rpc('hanip_report_month_summary', { p_month: date }, token)
+    },
     queue: (params: URLSearchParams, token: string | undefined) => list('hanip_report_queue', params, token),
     mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_report_outcomes', params, token),
     replyQueue: (params: URLSearchParams, token: string | undefined) => list('hanip_reply_report_queue', params, token),

@@ -208,6 +208,9 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (id === 'restaurants' && extra === 'stats' && method === 'GET') {
+        return send(response, 200, { data: await management.insights(readId(child), url.searchParams, token) })
+      }
       if (corrections && id === 'restaurants' && extra === 'corrections' && method === 'GET') {
         return send(response, 200, await corrections.list('owner', readId(child), url.searchParams, token))
       }
@@ -299,6 +302,9 @@ const server = createServer(async (request, response) => {
       }
     }
     if (moderation) {
+      if (resource === 'admin' && id === 'stats' && !child && method === 'GET') {
+        return send(response, 200, { data: await moderation.stats(url.searchParams, accessToken(request)) })
+      }
       if (accountActions && id === 'account-actions' && !child && method === 'GET' && (resource === 'admin' || resource === 'me')) {
         return send(response, 200, await accountActions.list(resource === 'admin', url.searchParams, accessToken(request)))
       }
