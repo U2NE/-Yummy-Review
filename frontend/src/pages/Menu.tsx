@@ -6,7 +6,7 @@ import { useAccount } from '../lib/account'
 import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog } from '../components/CorrectionDialog'
@@ -40,8 +40,10 @@ export default function MenuPage() {
     <div className="wrap page">
       <Breadcrumbs items={[{ label: r.name, to: `/restaurants/${r.id}` }, { label: m.name }]} />
       <div className="menu-hero">
-        <div className="detail-photo">
-          <CatalogPhoto src={m.image} alt={m.name} />
+        <div className={m.instagramPostCode ? 'detail-photo-post' : 'detail-photo'}>
+          {m.instagramPostCode
+            ? <InstagramPhoto postCode={m.instagramPostCode} title={m.name} />
+            : <CatalogPhoto src={m.image} alt={m.name} />}
           <div className="tagrow">
             {m.recommended && <span className="tag coral">학생 추천</span>}
             {soldOut && <span className="tag red">오늘 품절</span>}

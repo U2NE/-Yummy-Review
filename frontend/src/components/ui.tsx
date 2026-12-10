@@ -42,9 +42,24 @@ export function RatingText({ rating }: { rating: RatingSummary }) {
   )
 }
 
-export function CatalogPhoto({ src, alt }: { src?: string; alt: string }) {
-  if (!src || src === '/favicon.svg') return <span className="photo-placeholder">사진 미등록</span>
+export function CatalogPhoto({ src, alt, hasInstagramPhoto }: { src?: string; alt: string; hasInstagramPhoto?: boolean }) {
+  if (!src || src === '/favicon.svg') {
+    return <span className="photo-placeholder">{hasInstagramPhoto ? '상세에서 사진 보기 ↗' : '사진 미등록'}</span>
+  }
   return <img src={src} alt={alt} loading="lazy" />
+}
+
+export function InstagramPhoto({ postCode, title }: { postCode: string; title: string }) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(postCode)) return null
+  const postUrl = `https://www.instagram.com/p/${postCode}/`
+  return (
+    <figure className="instagram-photo">
+      <iframe title={`${title} 사진`} src={`${postUrl}embed/`} loading="lazy" />
+      <figcaption>
+        <a className="inline-link" href={postUrl} target="_blank" rel="noreferrer">Instagram 원본 사진과 설명 ↗</a>
+      </figcaption>
+    </figure>
+  )
 }
 
 export function MenuCard({ item }: { item: MenuListItem }) {
@@ -52,7 +67,7 @@ export function MenuCard({ item }: { item: MenuListItem }) {
   return (
     <Link className="menu-card" to={`/menus/${menu.id}`}>
       <div className="cover">
-        <CatalogPhoto src={menu.image} alt={menu.name} />
+        <CatalogPhoto src={menu.image} alt={menu.name} hasInstagramPhoto={Boolean(menu.instagramPostCode)} />
         <div className="cover-tags">
           {menu.recommended && <span className="tag coral">추천 메뉴</span>}
           {menu.unverified && <span className="tag yellow">확인 전</span>}
@@ -85,7 +100,8 @@ export function RestaurantCard({ item }: { item: RestaurantResult }) {
   return (
     <Link className="menu-card" to={`/restaurants/${restaurant.id}`}>
       <div className="cover">
-        <CatalogPhoto src={cover ?? menuPhoto} alt={cover ? restaurant.photoCaption ?? `${restaurant.name} 사진` : `${restaurant.name} 메뉴 사진`} />
+        <CatalogPhoto src={cover ?? menuPhoto} alt={cover ? restaurant.photoCaption ?? `${restaurant.name} 사진` : `${restaurant.name} 메뉴 사진`}
+          hasInstagramPhoto={Boolean(restaurant.instagramPostCode)} />
         <div className="cover-tags">{categoryNames.map((name) => <span key={name} className="tag">{name}</span>)}</div>
       </div>
       <div className="card-body">

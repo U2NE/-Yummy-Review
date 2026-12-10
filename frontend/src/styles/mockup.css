@@ -111,3 +111,7 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .menu-row>.photo-placeholder{flex:none;width:96px;height:81px;border-radius:11px;font-size:10px}
 @media(min-width:1000px){.menu-row>.photo-placeholder{width:108px;height:87px}}
 @media(max-width:600px){.menu-row>.photo-placeholder{width:70px;height:70px}}
+
+.instagram-photo{margin:0 0 20px;width:100%;max-width:460px}
+.instagram-photo iframe{display:block;width:100%;aspect-ratio:7/10;min-height:420px;max-height:655px;border:0;border-radius:14px;background:#fff}
+.instagram-photo figcaption{margin-top:10px}

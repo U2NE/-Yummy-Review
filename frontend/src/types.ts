@@ -64,6 +64,7 @@ export interface Restaurant {
   catalogSourceUrl?: string
   photoSourceUrl?: string
   photoCaption?: string
+  instagramPostCode?: string
 }
 
 /** menu_types (비교용 대표 이름) */
@@ -87,6 +88,7 @@ export interface Menu {
   saleStatus: SaleStatus
   soldOutDates: IsoDate[] // menu_soldouts
   image: string
+  instagramPostCode?: string
   unverified: boolean // W-03 사용자가 추가한 '확인 전' 메뉴
   recommended?: boolean
 }

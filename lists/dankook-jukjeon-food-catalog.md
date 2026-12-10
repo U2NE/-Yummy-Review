@@ -2,9 +2,9 @@
 
 2026년 12월 10일에 정리한 등록 목록입니다. 죽전캠퍼스 단국대정문 정류장(47717) 좌표를 정문 기준점으로 사용했습니다. 800m 직선거리 안의 공공 상가정보 음식업소 후보 147개에서 기존 등록 매장과 교내 푸드코트 중복을 정리했습니다. 공개 메뉴를 확인한 매장과 교내 식당을 우선하고 가까운 가게를 더해 50곳을 선정했습니다. 교내 시설의 거리는 도로명주소의 좌표를 기준으로 계산했습니다. [공공 상가정보 2026년 9월 30일 자료](https://www.data.go.kr/data/15083033/fileData.do) · [정류장 정보](https://trans.minmins.kr/bus-stop.php?city=31190&id=GGB228001978)
 
-신규 매장 50곳, 메뉴 631개(36곳), 사진 1장을 등록했습니다. 메뉴의 가격은 지점별 공개 메뉴와 해당 지점의 공개 기록을 참고했습니다. 빨강파이프 2개 메뉴는 가격을 비워 두었습니다. 학식 코트별 판매 품목과 영업 여부는 주간마다 달라질 수 있습니다. [단국대 1947 Commons 식단 안내](https://dankook.ac.kr/1947_commons)
+신규 매장 50곳, 메뉴 631개(36곳)를 등록했습니다. 메뉴의 가격은 지점별 공개 메뉴와 해당 지점의 공개 기록을 참고했습니다. 빨강파이프 2개 메뉴는 가격을 비워 두었습니다. 학식 코트별 판매 품목과 영업 여부는 주간마다 달라질 수 있습니다. [단국대 1947 Commons 식단 안내](https://dankook.ac.kr/1947_commons)
 
-1947 Commons 대표 이미지에는 혜당관의 2007년 외관 사진을 사용했습니다. 촬영자는 HanKooKin이며 퍼블릭 도메인으로 공개된 사진입니다. 그 외 새 매장과 메뉴는 재사용 권한을 확인한 사진이 없어 사진 미등록으로 표시합니다. [원본 사진과 이용 조건](https://commons.wikimedia.org/wiki/File:2_dankook_9.jpg)
+1947 Commons 대표 이미지에는 혜당관의 2007년 외관 사진을 사용했습니다. 촬영자는 HanKooKin이며 퍼블릭 도메인으로 공개된 사진입니다. [원본 사진과 이용 조건](https://commons.wikimedia.org/wiki/File:2_dankook_9.jpg)
 
 | 가게 | 주소 | 거리 | 분류 | 등록 메뉴 | 출처 |
 | --- | --- | ---: | --- | ---: | --- |
@@ -42,7 +42,7 @@
 | 백소정 죽전단국대점 | 죽전로 150 | 154m | 일식 | 73 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=m2HNObK9615Y) |
 | 이삭토스트 단대점 | 죽전로 150 | 154m | 분식 | 14 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=SKrppfSwemQp) |
 | 다린 | 죽전로168번길 39 | 160m | 양식 | 14 | [가게·메뉴](https://polle.com/place/2milln/%EB%8B%A4%EB%A6%B0) |
-| 감탄샌드위치 | 죽전로 150 | 165m | 카페 | 30 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=qS0SYNfiiCXR) |
+| 감탄샌드위치 | 죽전로168번길 20 단대성지프라자 5층 502호 | 126m | 카페 | 30 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=qS0SYNfiiCXR) |
 | 박가네명가순두부 죽전단국대점 | 죽전로144번길 8 | 170m | 한식 | 5 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=KZMQ3SbZQMPv) |
 | 타코하라 | 죽전로 146 | 182m | 일식 | 8 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=qZNaXiOK0aTa) |
 | 고씨네카레 죽전단국대점 | 죽전로144번길 16-8 | 186m | 일식 | 19 | [가게·메뉴](https://www.diningcode.com/profile.php?rid=DjNYVO6SvzUC) |
@@ -58,3 +58,48 @@
 | 1947 Commons 학생식당 | 죽전로 152 혜당관 1층 | 638m | 기타 | 99 | [가게](https://dankook.ac.kr/1947_commons) · [메뉴](https://www.diningcode.com/profile.php?rid=zouqpRLBZlrb) |
 | 르호봇 커피점 | 죽전로 152 대학원동 1층 | 638m | 카페 | 0 | [가게](https://klc.dankook.ac.kr/ko/web/kor/-525) |
 | 아름다운커피 단국대점 | 죽전로 152 상경관 2층 | 638m | 카페 | 0 | [가게](https://klc.dankook.ac.kr/ko/web/kor/-525) |
+
+## 실제 사진 게시물
+
+가게 21곳과 메뉴 23개에 공개 Instagram 사진 게시물을 연결했습니다. 상세 화면에서 원본 게시물의 임베드를 표시하며, 출처 링크에서 게시 당시의 설명을 볼 수 있습니다. 사진과 게시물에 표시된 과거 가격은 촬영 시점 기준입니다. 감탄샌드위치는 이전한 매장에 맞춰 주소를 바로잡았습니다. [감탄샌드위치 지점 정보](https://www.diningcode.com/profile.php?rid=qS0SYNfiiCXR)
+
+### 가게
+
+- 베이크슈 · 매장과 베이커리. [원본 게시물](https://www.instagram.com/p/Dd3VZMCCQ-T/)
+- 포후에 · 매장에서 촬영한 쌀국수. [원본 게시물](https://www.instagram.com/p/DC3iBmeTRMX/)
+- 옹고집 단대점 · 매장에서 촬영한 백반. [원본 게시물](https://www.instagram.com/p/ClQGjYmSm1-/)
+- 내가찜한닭 단국대점 · 매장의 안동찜닭. [원본 게시물](https://www.instagram.com/p/Dc2wdrAIAUT/)
+- 짬뽕관 용인죽전점 · 매장 외관과 오픈 안내. [원본 게시물](https://www.instagram.com/p/DXL3iYAicjV/)
+- 피펜 · 매장 내부. [원본 게시물](https://www.instagram.com/p/DL9a1bMhWqD/)
+- 더진국 단국대점 · 매장에서 촬영한 수육국밥 · 2017. [원본 게시물](https://www.instagram.com/p/BS3j4zslnPy/)
+- 고수찜닭 · 매장에서 촬영한 찜닭. [원본 게시물](https://www.instagram.com/p/Cg8pNwDv9-F/)
+- 브런치하우스 · 매장에서 촬영한 피자와 파스타. [원본 게시물](https://www.instagram.com/p/C0Jo98crC4R/)
+- 매취랑 단국대점 · 매장에서 촬영한 뼈찜 · 협찬 표기. [원본 게시물](https://www.instagram.com/p/DDWwfwXvhlI/)
+- 빨강파이프 · 매장에서 촬영한 즉석떡볶이. [원본 게시물](https://www.instagram.com/p/Cy2zz3pRzRe/)
+- 태국식당 팟퐁 · 매장에서 촬영한 음식. [원본 게시물](https://www.instagram.com/p/B8BbEcbFPy3/)
+- 백소정 죽전단국대점 · 매장에서 촬영한 마제소바와 돈카츠. [원본 게시물](https://www.instagram.com/p/CzbMZGgynHI/)
+- 다린 · 매장에서 촬영한 음식. [원본 게시물](https://www.instagram.com/p/C55a81KPyRS/)
+- 감탄샌드위치 · 이전한 북카페 매장. [원본 게시물](https://www.instagram.com/p/DY0w_mlkpwP/)
+- 박가네명가순두부 죽전단국대점 · 매장에서 촬영한 순두부. [원본 게시물](https://www.instagram.com/p/CySczR3rwwQ/)
+- 타코하라 · 매장에서 촬영한 타코야키. [원본 게시물](https://www.instagram.com/p/CxPzqajOu_v/)
+- 단대골목 · 매장에서 촬영한 육사시미와 육회. [원본 게시물](https://www.instagram.com/p/CwUvTf1yvOI/)
+- 동아리2029 · 매장 내부. [원본 게시물](https://www.instagram.com/p/DdTyL8sSCq3/)
+- 호식당 단국대점 · 매장에서 촬영한 덮밥과 돈카츠 · 협찬 표기. [원본 게시물](https://www.instagram.com/p/Dd0F1CGE4LC/)
+- 구들장흑도야지 · 매장에서 촬영한 점심 상차림. [원본 게시물](https://www.instagram.com/p/Dgq7SiXSFEP/)
+
+### 메뉴
+
+- 베이크슈 · [휘낭시에](https://www.instagram.com/p/DMHHnsZv3JG/) · [후르츠 산도(계절과일 변동)](https://www.instagram.com/p/DgEU8adgFuK/) · [일본식 우유 푸딩(계절과일변동)](https://www.instagram.com/p/DgEU8adgFuK/) · [카야버터 소금빵](https://www.instagram.com/p/DaMT6i3kmcW/) · [쿠키](https://www.instagram.com/p/DawXBzgkrIX/)
+- 포후에 · [퍼보(소고기쌀국수)](https://www.instagram.com/p/DC3iBmeTRMX/)
+- 옹고집 단대점 · [두루치기 백반](https://www.instagram.com/p/ClQGjYmSm1-/)
+- 내가찜한닭 단국대점 · [순살 안동찜닭(소)](https://www.instagram.com/p/Dc2wdrAIAUT/)
+- 피펜 · [시저피자](https://www.instagram.com/p/C00KYfCywb6/)
+- 더진국 단국대점 · [수육국밥](https://www.instagram.com/p/BS3j4zslnPy/)
+- 브런치하우스 · [[10인치] 페퍼로니 피자(10인치)](https://www.instagram.com/p/C0Jo98crC4R/) · [볼로네제파스타(하우스st)](https://www.instagram.com/p/C0Jo98crC4R/)
+- 빨강파이프 · [즉석떡볶이](https://www.instagram.com/p/Cy2zz3pRzRe/) (돈까스 즉석떡볶이 촬영)
+- 백소정 죽전단국대점 · [마제소바+돈카츠](https://www.instagram.com/p/CzbMZGgynHI/)
+- 다린 · [고르곤졸라 피자](https://www.instagram.com/p/DGux3OihBNK/) (협찬 표기)
+- 감탄샌드위치 · [불고기 치아바타 샌드위치](https://www.instagram.com/p/DfCEI5rEd0j/)
+- 타코하라 · [정통 왕 타코야끼](https://www.instagram.com/p/CxPzqajOu_v/) · [청양고추먹은 불닭 왕 타코야끼](https://www.instagram.com/p/CxPzqajOu_v/)
+- 단대골목 · [국내산 육회](https://www.instagram.com/p/CwUvTf1yvOI/) (세트에 포함된 육회)
+- 호식당 단국대점 · [등심돈까스정식(2장)](https://www.instagram.com/p/Dd0F1CGE4LC/) (협찬 표기) · [한우대창덮밥스페셜](https://www.instagram.com/p/Dd0F1CGE4LC/) (협찬 표기) · [반반덮밥(연어/새우)](https://www.instagram.com/p/C5rvJIUSdyg/) · [로제베이컨새우우동](https://www.instagram.com/p/C5rvJIUSdyg/)

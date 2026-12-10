@@ -21,6 +21,7 @@ interface RestaurantRow {
   hanip_photo_url: string | null
   hanip_photo_source_url: string | null
   hanip_photo_caption: string | null
+  hanip_instagram_post_code: string | null
 }
 
 interface MenuRow {
@@ -31,14 +32,15 @@ interface MenuRow {
   price_krw: number | null
   cuisine_category: string
   photo_media_id: string | null
+  hanip_instagram_post_code: string | null
   active: boolean
   updated_at: string
 }
 
-const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,active,updated_at'
+const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,hanip_instagram_post_code,active,updated_at'
 const restaurantFields = [
   'id', 'name', 'address', 'region', 'description', 'hanip_catalog_source_url',
-  'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption',
+  'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
 ].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
@@ -105,6 +107,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       catalogSourceUrl: row.hanip_catalog_source_url ?? undefined,
       photoSourceUrl: row.hanip_photo_source_url ?? undefined,
       photoCaption: row.hanip_photo_caption ?? undefined,
+      instagramPostCode: row.hanip_instagram_post_code ?? undefined,
     }]))
     return { locations, foods, menus, restaurantById }
   }
@@ -135,6 +138,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
           priceKrw: row.price_krw, priceVerifiedAt: state?.price_verified_at ?? null,
           image: photos.get(row.photo_media_id ?? '') ?? '', updatedAt: row.updated_at,
+          instagramPostCode: row.hanip_instagram_post_code ?? undefined,
           saleStatus: state?.sale_status ?? (row.active ? 'on_sale' : 'discontinued'), menuTypeId: null,
           soldOutDates: state?.soldout_on ? [state.soldout_on] : [], unverified: false,
         },

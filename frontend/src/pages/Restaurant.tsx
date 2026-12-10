@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog } from '../components/CorrectionDialog'
@@ -84,7 +84,10 @@ export default function RestaurantPage() {
           <p>
             {r.tagline}　⌖ {r.address}
           </p>
-          {r.catalogSourceUrl && <a className="inline-link" href={r.catalogSourceUrl} target="_blank" rel="noreferrer">가게 정보 출처 ↗</a>}
+          <div className="tagrow">
+            {r.catalogSourceUrl && <a className="inline-link" href={r.catalogSourceUrl} target="_blank" rel="noreferrer">가게 정보 출처 ↗</a>}
+            {r.instagramPostCode && <a className="inline-link" href="#restaurant-photo">사진 보기 ↓</a>}
+          </div>
         </div>
         <div className="restaurant-rating">
           <div>
@@ -96,6 +99,8 @@ export default function RestaurantPage() {
           <b>{rating.average != null ? score1(rating.average) : `평가 ${rating.raters}명`}</b>
         </div>
       </div>
+
+      {r.instagramPostCode && <div id="restaurant-photo"><InstagramPhoto postCode={r.instagramPostCode} title={r.name} /></div>}
 
       <div className="two-col">
         <section>
@@ -124,7 +129,7 @@ export default function RestaurantPage() {
                 const ended = m.saleStatus === 'discontinued'
                 return (
                   <div className="menu-row" key={m.id}>
-                    <CatalogPhoto src={m.image} alt={m.name} />
+                    <CatalogPhoto src={m.image} alt={m.name} hasInstagramPhoto={Boolean(m.instagramPostCode)} />
                     <div className="row-info">
                       <h3>
                         {m.name} {soldOut && <span className="tag red">오늘 품절</span>}
