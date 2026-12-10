@@ -17,6 +17,7 @@ import { AccountProvider, RequireMember } from './lib/account'
 import AccountLogin from './pages/AccountLogin'
 import AccountPassword from './pages/AccountPassword'
 import MyReviews from './pages/MyReviews'
+import MyDrafts from './pages/MyDrafts'
 import LiveOwner from './pages/LiveOwner'
 import { hasLiveManagement } from './api/management'
 import { hasLiveModeration } from './api/moderation'
@@ -25,7 +26,8 @@ import AdminSeasons from './pages/AdminSeasons'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
-  const write = hasLiveReviews ? <RequireMember school><Write /></RequireMember> : isLive ? unavailable : <Write />
+  const write = hasLiveReviews ? <RequireMember><Write /></RequireMember> : isLive ? unavailable : <Write />
+  const edit = hasLiveReviews ? <RequireMember school><Write /></RequireMember> : write
   return (
     <SessionProvider>
       <AccountProvider>
@@ -42,8 +44,9 @@ export default function App() {
             <Route path="account/password" element={hasLiveAuth ? <AccountPassword update /> : unavailable} />
             <Route path="write" element={write} />
             <Route path="write/:menuId" element={write} />
-            <Route path="reviews/:reviewId/edit" element={write} />
+            <Route path="reviews/:reviewId/edit" element={edit} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
+            <Route path="me/drafts" element={hasLiveReviews ? <RequireMember><MyDrafts /></RequireMember> : unavailable} />
             <Route path="me/reports" element={hasLiveModeration ? <RequireMember><MyReports /></RequireMember> : unavailable} />
             <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />

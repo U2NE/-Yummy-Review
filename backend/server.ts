@@ -46,6 +46,18 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { data: { ...member, ...access } })
     }
     if (reviews) {
+      if (resource === 'me' && id === 'drafts') {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) return send(response, 200, await reviews.drafts(url.searchParams, token))
+        if ((method === 'POST' && !child) || (method === 'PATCH' && child)) {
+          const draft = await reviews.saveDraft(await readJson(request), child ? readId(child) : null, token)
+          return send(response, child ? 200 : 201, { data: draft })
+        }
+        if (method === 'DELETE' && child) {
+          await reviews.deleteDraft(readId(child), token)
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
+      }
       if (method === 'GET' && resource === 'me') {
         const token = accessToken(request)
         if (id === 'reviews' && !child) return send(response, 200, await reviews.list(null, url.searchParams, token))

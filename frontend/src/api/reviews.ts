@@ -50,6 +50,23 @@ interface ReviewPage {
   meta: { page: number; page_size: number; total: number }
 }
 
+export type DraftInput = Omit<MenuReviewInput, 'overallScore'> & { overallScore: number | null }
+export interface ReviewDraft {
+  id: string
+  menu_id: string
+  menu_name: string
+  restaurant_name: string
+  updated_at: string
+  payload: {
+    overall_score: number | null
+    taste_score: number | null
+    value_score: number | null
+    portion_score: number | null
+    comment: string | null
+    sponsored: boolean
+  }
+}
+
 export function fromRow(row: ReviewRow): MenuReview {
   const id = Number(row.id)
   const menuId = Number(row.menu_id)
@@ -101,7 +118,7 @@ async function list(path: string, signedIn: boolean) {
   }
 }
 
-function input(body: MenuReviewInput) {
+function input(body: DraftInput) {
   return {
     overall_score: body.overallScore, taste_score: body.tasteScore ?? null, value_score: body.valueScore ?? null,
     portion_score: body.portionScore ?? null, comment: body.comment ?? null, sponsored: body.sponsored,
@@ -115,9 +132,9 @@ export const reviewsApi = {
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
   },
-  async create(id: Id, body: MenuReviewInput) {
+  async create(id: Id, body: MenuReviewInput, draft?: ReviewDraft | null) {
     return fromRow((await call<{ data: ReviewRow }>('/reviews', await token(true), 'POST', {
-      ...input(body), menu_id: String(id),
+      ...input(body), menu_id: String(id), draft_id: draft?.id, expected_draft_updated_at: draft?.updated_at,
     })).data)
   },
   async update(review: MenuReview, body: MenuReviewInput) {
@@ -131,4 +148,15 @@ export const reviewsApi = {
   async restore(id: Id) {
     await call<{ data: ReviewRow }>(`/reviews/${id}/restore`, await token(true), 'POST')
   },
+  async findDraft(id: Id) {
+    return (await accountRequest<{ data: ReviewDraft[] }>(`/me/drafts?menu_id=${id}&page_size=1`)).data[0] ?? null
+  },
+  drafts: (page: number) => accountRequest<{ data: ReviewDraft[]; meta: ReviewPage['meta'] }>(`/me/drafts?page=${page}`),
+  async saveDraft(menuId: Id, body: DraftInput, draft: ReviewDraft | null) {
+    const payload = input(body)
+    return (await accountRequest<{ data: ReviewDraft }>(draft ? `/me/drafts/${encodeURIComponent(draft.id)}` : '/me/drafts',
+      draft ? 'PATCH' : 'POST', draft ? { payload, expected_updated_at: draft.updated_at }
+        : { payload, menu_id: String(menuId), review_type: 'menu' })).data
+  },
+  removeDraft: (id: string) => accountRequest<void>(`/me/drafts/${encodeURIComponent(id)}`, 'DELETE'),
 }

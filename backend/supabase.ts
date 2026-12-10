@@ -19,6 +19,7 @@ const reviewErrors: Record<string, [number, string]> = {
   FORBIDDEN: [403, '이 가게를 관리할 권한이 없어요.'],
   TARGET_NOT_REVIEWABLE: [409, '현재 이 메뉴에 리뷰를 남길 수 없어요.'],
   STALE_WRITE: [409, '다른 변경이 먼저 저장됐어요. 페이지를 새로고침해 주세요.'],
+  DRAFT_EXISTS: [409, '이 메뉴에 임시 저장한 리뷰가 있어요. 새로고침한 뒤 이어서 작성해 주세요.'],
   OVERLAPPING_HOURS: [422, '서로 겹치는 영업시간을 확인해 주세요.'],
   RESTORE_EXPIRED: [409, '리뷰 복구 기간이 지났어요.'],
   RESTORE_BLOCKED: [409, '운영팀에서 삭제한 리뷰는 복구할 수 없어요.'],

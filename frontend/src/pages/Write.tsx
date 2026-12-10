@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { hasLiveReviews, reviewsApi } from '../api/reviews'
+import { hasLiveReviews, reviewsApi, type ReviewDraft } from '../api/reviews'
+import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { Breadcrumbs, PageHeading } from '../components/ui'
@@ -29,6 +30,7 @@ function PickMenu() {
     <div className="wrap page">
       <Breadcrumbs items={[{ label: '리뷰 작성' }]} />
       <PageHeading eyebrow="Leave a little honesty" title="어떤 메뉴를 먹었나요?" sub="리뷰를 남길 메뉴를 골라 주세요." />
+      {hasLiveReviews && <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>}
       <div className="panel">
         {menus.data?.map(({ menu: m, restaurant: r }) => (
           <div className="menu-row" key={m.id}>
@@ -49,10 +51,13 @@ function PickMenu() {
 }
 
 function NewReview({ menuId }: { menuId: number }) {
-  const detail = useAsync(() => api.getMenu(menuId), [menuId])
-  if (detail.error) return <ErrorBox error={detail.error} />
-  if (!detail.data) return <Loading />
-  return <ReviewForm detail={detail.data} />
+  const state = useAsync(async () => {
+    const [detail, draft] = await Promise.all([api.getMenu(menuId), hasLiveReviews ? reviewsApi.findDraft(menuId) : null])
+    return { detail, draft }
+  }, [menuId])
+  if (state.error) return <ErrorBox error={state.error} />
+  if (!state.data) return <Loading />
+  return <ReviewForm detail={state.data.detail} initialDraft={state.data.draft} />
 }
 
 /** 수정: 리뷰 목록의 비밀번호 확인을 거쳐 들어오면 state에 비밀번호가 있다. 없으면 여기서 다시 묻는다. */
@@ -103,32 +108,58 @@ function PasswordGate({ reviewId, onOk }: { reviewId: number; onOk: (pw: string)
   )
 }
 
-function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { review: MenuReview; password?: string } }) {
+function ReviewForm({ detail, editing, initialDraft = null }: {
+  detail: MenuDetail; editing?: { review: MenuReview; password?: string }; initialDraft?: ReviewDraft | null
+}) {
   const { menu: m, restaurant: r } = detail
   const prev = editing?.review
   const navigate = useNavigate()
   const toast = useToast()
-  const [score, setScore] = useState(prev?.overallScore ?? 4)
+  const { member } = useAccount()
+  const publishedAllowed = !hasLiveReviews || Boolean(member?.school_verified && member.writing_enabled)
+  const [draft, setDraft] = useState(initialDraft)
+  const initial = initialDraft?.payload
+  const [score, setScore] = useState<number | null>(prev?.overallScore ?? initial?.overall_score ?? (hasLiveReviews ? null : 4))
   const [aspects, setAspects] = useState<Record<'taste' | 'value' | 'portion', number | undefined>>({
-    taste: prev?.tasteScore,
-    value: prev?.valueScore,
-    portion: prev?.portionScore,
+    taste: prev?.tasteScore ?? initial?.taste_score ?? undefined,
+    value: prev?.valueScore ?? initial?.value_score ?? undefined,
+    portion: prev?.portionScore ?? initial?.portion_score ?? undefined,
   })
-  const [comment, setComment] = useState(prev?.comment ?? '')
-  const [sponsored, setSponsored] = useState(prev?.sponsored ?? false)
+  const [comment, setComment] = useState(prev?.comment ?? initial?.comment ?? '')
+  const [sponsored, setSponsored] = useState(prev?.sponsored ?? initial?.sponsored ?? false)
   const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const payload = {
+    overallScore: score, tasteScore: aspects.taste, valueScore: aspects.value, portionScore: aspects.portion,
+    comment: comment.trim() || undefined, sponsored,
+  }
+  const saveDraft = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      setDraft(await reviewsApi.saveDraft(m.id, payload, draft))
+      setDirty(false)
+      toast('리뷰를 임시 저장했어요.')
+    } catch (error) {
+      toast((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const submit = async () => {
-    const body = {
-      overallScore: score,
-      tasteScore: aspects.taste,
-      valueScore: aspects.value,
-      portionScore: aspects.portion,
-      comment: comment.trim() || undefined,
-      sponsored,
-    }
+    if (busy || score === null || !publishedAllowed) return
+    const body = { ...payload, overallScore: score }
     setBusy(true)
     try {
       if (editing) {
@@ -136,10 +167,11 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
         else await api.updateMenuReview(editing.review.id, editing.password ?? '', body)
         toast('리뷰를 수정했어요.')
       } else {
-        if (hasLiveReviews) await reviewsApi.create(m.id, body)
+        if (hasLiveReviews) await reviewsApi.create(m.id, body, draft)
         else await api.createMenuReview({ ...body, menuId: m.id, nickname, password })
         toast('리뷰를 등록했어요. 고마워요!')
       }
+      setDirty(false)
       navigate(`/menus/${m.id}`)
     } catch (e) {
       toast((e as Error).message)
@@ -159,11 +191,13 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
       <div className="writing-layout">
         <form
           className="panel"
+          onChange={() => setDirty(true)}
           onSubmit={(e) => {
             e.preventDefault()
             submit()
           }}
         >
+          <fieldset className="review-inputs" disabled={busy}>
           <div className="form-head">
             <img src={m.image} alt={m.name} />
             <div>
@@ -193,14 +227,17 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
             </label>
             <div className="star-input" aria-label="전체 별점">
               {[1, 2, 3, 4, 5].map((v) => (
-                <button type="button" key={v} onClick={() => setScore(v)} aria-label={`${v}점`}>
-                  {v <= score ? '★' : '☆'}
+                <button type="button" key={v} onClick={() => { setScore(v); setDirty(true) }} aria-label={`${v}점`}>
+                  {score !== null && v <= score ? '★' : '☆'}
                 </button>
               ))}
-              <b>{score.toFixed(1)}</b>
-              <span className="muted">{caption(score)}</span>
+              <b>{score?.toFixed(1) ?? '–'}</b>
+              <span className="muted">{score === null ? '별점을 선택해 주세요.' : caption(score)}</span>
             </div>
-            <input type="range" min={1} max={5} step={0.5} value={score} onChange={(e) => setScore(Number(e.target.value))} aria-label="전체 별점 0.5점 단위 선택" style={{ width: '100%', margin: '14px 0 0' }} />
+            <input type="range" min={0.5} max={5} step={0.5} value={score ?? 0.5}
+              onChange={(e) => setScore(e.target.value === '0.5' ? null : Number(e.target.value))}
+              aria-label="전체 별점 0.5점 단위 선택" aria-valuetext={score === null ? '선택 없음' : `${score}점`}
+              style={{ width: '100%', margin: '14px 0 0' }} />
           </div>
 
           <div className="field">
@@ -258,12 +295,17 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
           <label className="checkline">
             <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />이 메뉴 또는 서비스를 무상 제공받았어요. <span className="tag gray">광고·협찬 표시</span>
           </label>
+          </fieldset>
 
+          {!publishedAllowed && <p className="notice">학교 이메일로 가입하고 인증하면 리뷰를 게시할 수 있어요. 작성 중인 내용은 임시 저장할 수 있어요.</p>}
           <div className="form-actions">
-            <Link className="btn outline" to={`/menus/${m.id}`}>
+            <Link className="btn outline" to={`/menus/${m.id}`} onClick={(event) => {
+              if (busy || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()
+            }}>
               취소
             </Link>
-            <button className="btn" disabled={busy || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
+            {hasLiveReviews && !editing && <button type="button" className="btn outline" disabled={busy} onClick={() => void saveDraft()}>임시 저장</button>}
+            <button className="btn" disabled={busy || !publishedAllowed || score === null || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
               {editing ? '수정 저장하기 ↗' : '리뷰 등록하기 ↗'}
             </button>
           </div>

@@ -68,8 +68,43 @@ export function createReviews(db: Supabase) {
       return { data: result.items, meta: { page, page_size, total: result.total } }
     },
     get,
+    async drafts(params: URLSearchParams, token: string | undefined) {
+      const { page, page_size, offset } = readPage(params)
+      if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
+      const menu = params.get('menu_id')
+      const result = await db.rpc<{ items: object[]; total: number }>('hanip_list_drafts',
+        { p_menu_id: menu === null ? null : readId(menu), p_limit: page_size, p_offset: offset }, token)
+      return { data: result.items, meta: { page, page_size, total: result.total } }
+    },
+    async saveDraft(body: Record<string, unknown>, id: number | null, token: string | undefined) {
+      const payload = body.payload
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+        || (id === null && body.review_type !== 'menu')
+        || (id !== null && (typeof body.expected_updated_at !== 'string' || !Number.isFinite(Date.parse(body.expected_updated_at))))) {
+        throw new ApiError(422, 'INVALID_INPUT', '리뷰 초안 입력을 확인해 주세요.')
+      }
+      const input = payload as Record<string, unknown>
+      const { comment, sponsored = false } = input
+      if ((comment != null && (typeof comment !== 'string' || [...comment].length > 1000))
+        || typeof sponsored !== 'boolean'
+        || Object.keys(input).some((field) => !writeFields.includes(field as typeof writeFields[number]))) {
+        throw new ApiError(422, 'INVALID_INPUT', '리뷰 초안 입력을 확인해 주세요.')
+      }
+      return db.rpc<object>('hanip_save_draft', {
+        p_draft_id: id, p_menu_id: id === null ? readId(String(body.menu_id ?? '')) : null,
+        p_expected_updated_at: body.expected_updated_at ?? null,
+        p_overall_score: score(input.overall_score, true), p_taste_score: score(input.taste_score, true),
+        p_value_score: score(input.value_score, true), p_portion_score: score(input.portion_score, true),
+        p_comment: comment ?? null, p_sponsored: sponsored,
+      }, token)
+    },
+    deleteDraft: (id: number, token: string | undefined) => db.rpc('hanip_delete_draft', { p_draft_id: id }, token),
     async save(body: Record<string, unknown>, reviewId: number | null, token: string | undefined) {
       const accepted = new Set<string>([...writeFields, reviewId === null ? 'menu_id' : 'expected_updated_at'])
+      if (reviewId === null) {
+        accepted.add('draft_id')
+        accepted.add('expected_draft_updated_at')
+      }
       if (Object.keys(body).some((name) => !accepted.has(name))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰에서 변경할 수 없는 항목이 있어요.')
       }
@@ -82,12 +117,21 @@ export function createReviews(db: Supabase) {
       const current = reviewId !== null && writeFields.some((name) => !Object.hasOwn(body, name))
         ? await get(reviewId, token) : {}
       const input = { ...current, ...body }
-      return db.rpc<object>('hanip_save_review', {
+      const contents = {
         p_menu_id: reviewId === null ? readId(String(body.menu_id ?? '')) : null,
-        p_review_id: reviewId, p_expected_updated_at: reviewId === null ? null : updatedAt,
         p_overall_score: score(input.overall_score), p_taste_score: score(input.taste_score, true),
         p_value_score: score(input.value_score, true), p_portion_score: score(input.portion_score, true),
         p_comment: input.comment ?? null, p_sponsored: input.sponsored ?? false,
+      }
+      if (body.draft_id !== undefined) {
+        if (typeof body.expected_draft_updated_at !== 'string' || !Number.isFinite(Date.parse(body.expected_draft_updated_at))) {
+          throw new ApiError(422, 'INVALID_INPUT', '초안의 저장 시각을 확인해 주세요.')
+        }
+        return db.rpc<object>('hanip_post_draft', { ...contents, p_draft_id: readId(String(body.draft_id)),
+          p_expected_draft_updated_at: body.expected_draft_updated_at }, token)
+      }
+      return db.rpc<object>('hanip_save_review', { ...contents,
+        p_review_id: reviewId, p_expected_updated_at: reviewId === null ? null : updatedAt,
       }, token)
     },
     setDeleted: (reviewId: number, deleted: boolean, token: string | undefined) =>

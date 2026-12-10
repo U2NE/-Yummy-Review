@@ -121,3 +121,4 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .catalog-constraints{align-items:center;margin-top:12px}
 .catalog-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:inherit}
 .catalog-price input{width:105px;padding:7px 8px;border:1px solid currentColor;border-radius:8px}
+.review-inputs{border:0;padding:0;margin:0;min-width:0}
