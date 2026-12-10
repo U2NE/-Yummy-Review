@@ -170,6 +170,8 @@ export interface OwnerReply {
   authorName: string
   body: string
   createdAt: IsoDateTime
+  updatedAt?: IsoDateTime
+  ownedByMe?: boolean
 }
 
 export type CorrectionStatus = 'pending' | 'applied' | 'rejected'

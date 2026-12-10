@@ -32,7 +32,7 @@ export interface ReviewRow {
   restaurant_id?: string | null
   review_type?: 'menu' | 'restaurant'
   restaurant_scores?: Record<string, number>
-  reply?: { body: string; created_at: string } | null
+  reply?: { body: string; created_at: string; updated_at?: string; owned_by_me?: boolean } | null
   nickname: string
   overall_score: number
   taste_score: number | null
@@ -87,7 +87,8 @@ export function fromRow(row: ReviewRow): Review {
     decisionReason: row.decision_reason ?? undefined,
     status: row.deleted_at || row.moderation_status === 'removed' ? 'deleted'
       : row.moderation_status && row.moderation_status !== 'published' ? 'hidden' : 'public',
-    reply: row.reply ? { authorName: '가게 관리자', body: row.reply.body, createdAt: row.reply.created_at } : undefined,
+    reply: row.reply ? { authorName: '가게 관리자', body: row.reply.body, createdAt: row.reply.created_at,
+      updatedAt: row.reply.updated_at, ownedByMe: row.reply.owned_by_me } : undefined,
   }
   if (row.review_type === 'restaurant') {
     const scores = row.restaurant_scores

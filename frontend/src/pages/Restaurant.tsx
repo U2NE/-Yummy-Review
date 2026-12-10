@@ -195,7 +195,8 @@ export default function RestaurantPage() {
               {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv}
                 onChanged={() => { reviews.reload(); info.reload() }}
                 onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe
-                  ? () => { reviews.reload(); info.reload() } : undefined} />)}
+                  ? () => { reviews.reload(); info.reload() } : undefined}
+                onReplyReported={hasLiveModeration && member?.writing_enabled ? reviews.reload : undefined} />)}
             </>
           )}
 

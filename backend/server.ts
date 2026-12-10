@@ -212,7 +212,16 @@ const server = createServer(async (request, response) => {
         return send(response, 201, { data: await moderation.report(await readJson(request), token) })
       }
       if (method === 'GET' && resource === 'me' && id === 'reports' && !child) {
-        return send(response, 200, await moderation.mine(url.searchParams, accessToken(request)))
+        const list = url.searchParams.get('target') === 'reply' ? moderation.myReplyReports : moderation.mine
+        return send(response, 200, await list(url.searchParams, accessToken(request)))
+      }
+      if (resource === 'admin' && id === 'reply-reports') {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) return send(response, 200, await moderation.replyQueue(url.searchParams, token))
+        if (method === 'POST' && child && extra === 'decision') {
+          await moderation.decide(readId(child), await readJson(request), token, true)
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
       }
       if (resource === 'admin' && id === 'reports') {
         const token = accessToken(request)

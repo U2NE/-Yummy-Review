@@ -11,7 +11,9 @@ import { ReportReview } from './ReportReview'
 /**
  * 리뷰 한 건. onChanged를 주면 작성자용 수정·삭제 버튼이 보인다(비밀번호 확인).
  */
-export function ReviewItem({ review, onChanged, onReported }: { review: Review; onChanged?: () => void; onReported?: () => void }) {
+export function ReviewItem({ review, onChanged, onReported, onReplyReported }: {
+  review: Review; onChanged?: () => void; onReported?: () => void; onReplyReported?: () => void
+}) {
   const [mode, setMode] = useState<'edit' | 'delete' | null>(null)
   const navigate = useNavigate()
   const change = onChanged && (!hasLiveReviews || review.ownedByMe) ? onChanged : undefined
@@ -77,6 +79,9 @@ export function ReviewItem({ review, onChanged, onReported }: { review: Review; 
           <b>사장님 답글</b> · {dotDate(review.reply.createdAt)}
           <br />
           {review.reply.body}
+          {onReplyReported && review.reply.updatedAt && !review.reply.ownedByMe && (
+            <ReportReview key={review.reply.updatedAt} id={review.id} replyUpdatedAt={review.reply.updatedAt} onReported={onReplyReported} />
+          )}
         </div>
       )}
       {change && <ReviewActionDialog review={review} mode={mode} onClose={() => setMode(null)} onDeleted={change} />}

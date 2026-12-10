@@ -110,7 +110,8 @@ export default function MenuPage() {
             {reviews.error.message}{' '}<button type="button" className="text-btn" onClick={reviews.reload}>다시 시도</button>
           </div>}
           {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reloadReviews}
-            onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe ? reloadReviews : undefined} />)}
+            onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe ? reloadReviews : undefined}
+            onReplyReported={hasLiveModeration && member?.writing_enabled ? reloadReviews : undefined} />)}
         </section>
         <aside>
           <div className="panel">

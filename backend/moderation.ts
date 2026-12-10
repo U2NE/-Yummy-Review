@@ -15,24 +15,33 @@ export function createModeration(db: Supabase) {
   return {
     queue: (params: URLSearchParams, token: string | undefined) => list('hanip_report_queue', params, token),
     mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_report_outcomes', params, token),
+    replyQueue: (params: URLSearchParams, token: string | undefined) => list('hanip_reply_report_queue', params, token),
+    myReplyReports: (params: URLSearchParams, token: string | undefined) => list('hanip_my_reply_reports', params, token),
     detail: (id: number, token: string | undefined) => db.rpc<object>('hanip_review_report_detail', { p_review_id: id }, token),
     report(input: Record<string, unknown>, token: string | undefined) {
-      const { review_id: id, reason_code: reason, detail } = input
+      const { review_id: id, reply_review_id: reply, reply_updated_at: updatedAt, reason_code: reason, detail } = input
       if (typeof reason !== 'string' || !reasons.has(reason)
-        || (detail != null && (typeof detail !== 'string' || [...detail].length > 500))) {
+        || (detail != null && (typeof detail !== 'string' || [...detail].length > 500))
+        || (id == null) === (reply == null)
+        || (reply != null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))) {
         throw new ApiError(422, 'INVALID_INPUT', '신고 사유와 내용을 확인해 주세요.')
       }
+      if (reply != null) return db.rpc<object>('hanip_report_reply', {
+        p_review_id: readId(String(reply)), p_reply_updated_at: updatedAt, p_reason_code: reason, p_detail: detail ?? null,
+      }, token)
       return db.rpc<object>('hanip_report_review', {
         p_review_id: readId(String(id ?? '')), p_reason_code: reason, p_detail: detail ?? null,
       }, token)
     },
-    decide(id: number, input: Record<string, unknown>, token: string | undefined) {
+    decide(id: number, input: Record<string, unknown>, token: string | undefined, reply = false) {
       const { action, reason } = input
       if (typeof action !== 'string' || !decisions.has(action) || typeof reason !== 'string'
         || !reason.trim() || [...reason.trim()].length > 500) {
         throw new ApiError(422, 'INVALID_INPUT', '처리 방식과 사유를 입력해 주세요.')
       }
-      return db.rpc<object>('hanip_moderate_review', { p_review_id: id, p_action: action, p_reason: reason.trim() }, token)
+      return db.rpc<object>(reply ? 'hanip_moderate_reply' : 'hanip_moderate_review', {
+        [reply ? 'p_report_id' : 'p_review_id']: id, p_action: action, p_reason: reason.trim(),
+      }, token)
     },
   }
 }

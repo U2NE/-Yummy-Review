@@ -21,9 +21,10 @@ interface Report {
 }
 
 interface QueueRow {
-  review_id: string
   review: ReviewRow
   reports: Array<Report & { detail: string | null }>
+  id?: string
+  reply_body?: string
 }
 
 interface ReportDetail {
@@ -37,20 +38,22 @@ interface ReportDetail {
 }
 
 export const moderationApi = {
-  async report(id: number, reason: Reason, detail: string) {
-    await accountRequest('/reports', 'POST', { review_id: String(id), reason_code: reason, detail })
+  async report(id: number, reason: Reason, detail: string, replyUpdatedAt?: string) {
+    const target = replyUpdatedAt ? { reply_review_id: String(id), reply_updated_at: replyUpdatedAt } : { review_id: String(id) }
+    await accountRequest('/reports', 'POST', { ...target, reason_code: reason, detail })
   },
-  async mine(page: number) {
+  async mine(page: number, target: 'review' | 'reply') {
     return (await accountRequest<{ data: Array<Report & {
       review_id: string; outcome: Action | null; outcome_reason: string | null
-    }> }>(`/me/reports?page=${page}`)).data
+    }> }>(`/me/reports?page=${page}&target=${target}`)).data
   },
-  async queue(page: number) {
-    const { data } = await accountRequest<{ data: QueueRow[] }>(`/admin/reports?page=${page}`)
-    return data.map((row) => ({ review: fromRow(row.review), reports: row.reports }))
+  async queue(page: number, target: 'review' | 'reply') {
+    const { data } = await accountRequest<{ data: QueueRow[] }>(`/admin/${target === 'reply' ? 'reply-reports' : 'reports'}?page=${page}`)
+    return data.map((row) => ({ review: fromRow(row.review), reports: row.reports,
+      reply: row.id && row.reply_body ? { id: row.id, body: row.reply_body } : undefined }))
   },
-  async decide(id: number, action: Action, reason: string) {
-    await accountRequest(`/admin/reports/${id}/decision`, 'POST', { action, reason })
+  async decide(id: string, action: Action, reason: string, reply: boolean) {
+    await accountRequest(`/admin/${reply ? 'reply-reports' : 'reports'}/${id}/decision`, 'POST', { action, reason })
   },
   async detail(id: number) {
     const { data } = await accountRequest<{ data: ReportDetail }>(`/admin/reports/${id}`)
