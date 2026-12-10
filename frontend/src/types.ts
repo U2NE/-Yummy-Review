@@ -96,6 +96,15 @@ export interface Menu {
   restaurantId: Id
   menuTypeId: Id | null
   portion?: string
+  spiciness?: number
+  saltiness?: number
+  oiliness?: number
+  soloOrder?: boolean
+  smallPortion?: boolean
+  components?: string[]
+  seasonStart?: IsoDate
+  seasonEnd?: IsoDate
+  inSeason?: boolean
   name: string
   description: string
   priceKrw: number | null

@@ -15,6 +15,26 @@ interface Operations {
   soldout_on: string | null
 }
 
+function menuDetails(value: unknown, seasonal: boolean) {
+  if (value === undefined && !seasonal) return null
+  const invalid = () => new ApiError(422, 'INVALID_INPUT', '메뉴 특징과 시즌 판매 날짜를 확인해 주세요.')
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
+  const { spiciness, saltiness, oiliness, solo_order, small_portion, components, season_start, season_end } =
+    value as Record<string, unknown>
+  if ([spiciness, saltiness, oiliness].some((item) => item != null
+    && (typeof item !== 'number' || !Number.isInteger(item) || item < 0 || item > 3))
+    || [solo_order, small_portion].some((item) => item != null && typeof item !== 'boolean')
+    || !Array.isArray(components) || components.length > 15
+    || components.some((item) => typeof item !== 'string' || !item.trim() || [...item.trim()].length > 100)) throw invalid()
+  if (seasonal && (typeof season_start !== 'string' || typeof season_end !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}$/.test(season_start) || !/^\d{4}-\d{2}-\d{2}$/.test(season_end)
+    || season_start > season_end)) throw invalid()
+  return {
+    spiciness, saltiness, oiliness, solo_order, small_portion, components: components.map((item: string) => item.trim()),
+    season_start: seasonal ? season_start : null, season_end: seasonal ? season_end : null,
+  }
+}
+
 export function createManagement(db: Supabase) {
   async function access(token: string | undefined): Promise<Access> {
     const [roles] = await db.rpc<Access[]>('hanip_management_access', {}, token)
@@ -61,11 +81,12 @@ export function createManagement(db: Supabase) {
     },
     async save(restaurantId: number | null, menuId: number | null, input: Record<string, unknown>, token: string | undefined) {
       const { name, price_krw: price, sale_status: saleStatus, soldout_today: soldout,
-        expected_updated_at: updatedAt, cuisine_category: category, menu_type_id: type, portion, photo_id: photo } = input
+        expected_updated_at: updatedAt, cuisine_category: category, menu_type_id: type, portion, photo_id: photo,
+        details } = input
       if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 160
         || typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 2_147_483_647
-        || (saleStatus !== 'on_sale' && saleStatus !== 'discontinued' && saleStatus !== 'unreleased')
-        || typeof soldout !== 'boolean' || (soldout && saleStatus !== 'on_sale')
+        || (saleStatus !== 'on_sale' && saleStatus !== 'discontinued' && saleStatus !== 'unreleased' && saleStatus !== 'seasonal')
+        || typeof soldout !== 'boolean' || (soldout && saleStatus !== 'on_sale' && saleStatus !== 'seasonal')
         || (photo != null && !validMediaId(photo))
         || (portion != null && (typeof portion !== 'string' || [...portion.trim()].length > 80))
         || (menuId !== null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))
@@ -79,6 +100,10 @@ export function createManagement(db: Supabase) {
         p_set_type: type !== undefined, p_menu_type_id: type == null ? null : readId(String(type)),
         p_set_portion: portion !== undefined, p_portion: portion ?? null,
       }
+      const validatedDetails = menuDetails(details, saleStatus === 'seasonal')
+      if (validatedDetails) return db.rpc<object>('hanip_save_menu_details', {
+        ...args, p_set_photo: photo !== undefined, p_photo_id: photo ?? null, p_details: validatedDetails,
+      }, token)
       return photo === undefined ? db.rpc<object>('hanip_save_menu_with_type', args, token)
         : db.rpc<object>('hanip_managed_menu_save_photo', { ...args, p_set_photo: true, p_photo_id: photo }, token)
     },

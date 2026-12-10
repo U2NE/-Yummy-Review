@@ -21,6 +21,14 @@ export default function Home() {
   const menuTypeId = searchId(params.get('type'))
   const openNow = isLive && params.get('open') === '1'
   const excludeSoldout = isLive && params.get('in_stock') === '1'
+  const cafeteria = isLive && params.get('cafeteria') === '1'
+  const solo = isLive && params.get('solo') === '1'
+  const rawSpiciness = params.get('spice')
+  const maxSpiciness = isLive && rawSpiciness != null && /^[0-3]$/.test(rawSpiciness) ? Number(rawSpiciness) : undefined
+  const rawPortion = params.get('portion')
+  const portion = rawPortion === 'small' || rawPortion === 'regular' ? rawPortion : undefined
+  const requestedPage = searchId(params.get('page')) ?? 1
+  const pageSize = 24
   const rawPrice = params.get('max_price')
   const maxPrice = isLive && rawPrice && /^\d+$/.test(rawPrice) && Number(rawPrice) <= 2147483647 ? Number(rawPrice) : undefined
   const rawWalk = params.get('max_walk')
@@ -35,6 +43,7 @@ export default function Home() {
 
   function updateQuery(values: Record<string, string | number | undefined>) {
     const next = new URLSearchParams(params)
+    if (!Object.hasOwn(values, 'page')) next.delete('page')
     for (const [key, value] of Object.entries(values)) {
       if (value === undefined || value === '') next.delete(key)
       else next.set(key, String(value))
@@ -47,11 +56,21 @@ export default function Home() {
   const categories = useAsync(() => api.listFoodCategories(), [])
   const types = useAsync(api.listMenuTypes, [])
   const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice, maxWalk,
-    menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, sort: menuSort }),
-    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, menuSort])
-  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, maxWalk, sort: restaurantSort }) : Promise.resolve([]),
-    [restaurantMode, q, categoryId, locationId, openNow, maxWalk, restaurantSort])
+    menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, cafeteria, soloOrder: solo, maxSpiciness, portion, sort: menuSort }),
+    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, cafeteria, solo, maxSpiciness, portion, menuSort])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, maxWalk,
+    cafeteria, soloFriendly: solo, sort: restaurantSort }) : Promise.resolve([]),
+    [restaurantMode, q, categoryId, locationId, openNow, maxWalk, cafeteria, solo, restaurantSort])
   const visible = restaurantMode ? restaurants : menus
+  const pageCount = Math.max(1, Math.ceil((visible.data?.length ?? 0) / pageSize))
+  const page = isLive ? Math.min(requestedPage, pageCount) : 1
+  const offset = (page - 1) * pageSize
+  const resettable = Boolean(q || locationId || categoryId || openNow || maxPrice !== undefined || maxWalk !== undefined
+    || excludeSoldout || menuTypeId !== undefined || cafeteria || solo || maxSpiciness !== undefined || portion)
+  function showPage(next: number) {
+    updateQuery({ page: next > 1 ? next : undefined })
+    catalog.current?.scrollIntoView({ behavior: 'smooth' })
+  }
   const featured = useAsync(async () => isLive
     ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
     : [], [])
@@ -200,6 +219,10 @@ export default function Home() {
           {isLive && <div className="filters catalog-constraints">
             <label className="chip"><input type="checkbox" checked={openNow}
               onChange={(event) => updateQuery({ open: event.target.checked ? 1 : undefined })} /> 지금 영업 중</label>
+            <label className="chip"><input type="checkbox" checked={cafeteria}
+              onChange={(event) => updateQuery({ cafeteria: event.target.checked ? 1 : undefined })} /> 학식만 보기</label>
+            <label className="chip"><input type="checkbox" checked={solo}
+              onChange={(event) => updateQuery({ solo: event.target.checked ? 1 : undefined })} /> {restaurantMode ? '혼밥 가능한 가게' : '1인 주문 가능'}</label>
             <form className="catalog-price" onSubmit={(event) => {
               event.preventDefault()
               const walk = new FormData(event.currentTarget).get('walk')
@@ -217,6 +240,16 @@ export default function Home() {
               </select></label>
               <label className="chip"><input type="checkbox" checked={excludeSoldout}
                 onChange={(event) => updateQuery({ in_stock: event.target.checked ? 1 : undefined })} /> 오늘 품절 제외</label>
+              <label className="chip">맵기 <select value={maxSpiciness ?? ''} onChange={(event) =>
+                updateQuery({ spice: event.target.value || undefined })}>
+                <option value="">전체</option><option value="0">안 매움</option>
+                <option value="1">약함 이하</option><option value="2">보통 이하</option>
+                <option value="3">등록된 맵기 전체</option>
+              </select></label>
+              <label className="chip">양 <select value={portion ?? ''} onChange={(event) =>
+                updateQuery({ portion: event.target.value || undefined })}>
+                <option value="">전체</option><option value="small">소량 주문 가능</option><option value="regular">기본 양만 제공</option>
+              </select></label>
               <form className="catalog-price" onSubmit={(event) => {
                 event.preventDefault()
                 const price = new FormData(event.currentTarget).get('price')
@@ -227,9 +260,11 @@ export default function Home() {
                 <button className="chip" type="submit">적용</button>
               </form>
             </>}
-            {(openNow || maxPrice !== undefined || maxWalk !== undefined || excludeSoldout || menuTypeId !== undefined) &&
-              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined,
-                max_price: undefined, max_walk: undefined, type: undefined })}>조건 초기화</button>}
+            {resettable && <button className="chip" onClick={() => updateQuery({
+              q: undefined, food: undefined, location: undefined, open: undefined, in_stock: undefined,
+              max_price: undefined, max_walk: undefined, type: undefined, cafeteria: undefined,
+              solo: undefined, spice: undefined, portion: undefined,
+            })}>조건 초기화</button>}
           </div>}
           <div className="menu-grid">
             {!visible.error && !visible.data && <div className="empty" role="status">불러오는 중…</div>}
@@ -238,9 +273,14 @@ export default function Home() {
             </div>}
             {visible.data?.length === 0 && <div className="empty">검색 결과가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
             {restaurantMode
-              ? restaurants.data?.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
-              : menus.data?.map((item) => <MenuCard key={item.menu.id} item={item} />)}
+              ? restaurants.data?.slice(offset, offset + pageSize).map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
+              : (isLive ? menus.data?.slice(offset, offset + pageSize) : menus.data)?.map((item) => <MenuCard key={item.menu.id} item={item} />)}
           </div>
+          {isLive && pageCount > 1 && <nav className="form-actions" aria-label="검색 결과 페이지">
+            <button className="btn outline" disabled={page <= 1} onClick={() => showPage(page - 1)}>이전</button>
+            <span>{page} / {pageCount}페이지</span>
+            <button className="btn outline" disabled={page >= pageCount} onClick={() => showPage(page + 1)}>다음</button>
+          </nav>}
           {!isLive && <div className="catalog-note">가게 평점과 메뉴 평점은 따로 보여요. 3명 미만의 평가는 인원만 표시합니다.</div>}
         </div>
       </section>

@@ -139,11 +139,20 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
   const [name, setName] = useState(menu?.name ?? '')
   const [price, setPrice] = useState(menu?.priceKrw?.toString() ?? '')
   const [status, setStatus] = useState<typeof managedStatuses[number][0]>(
-    menu?.saleStatus === 'discontinued' || menu?.saleStatus === 'unreleased' ? menu.saleStatus : 'on_sale',
+    menu?.saleStatus ?? 'on_sale',
   )
   const [category, setCategory] = useState<typeof menuCategories[number][0]>('OTHER')
   const [typeId, setTypeId] = useState(menu?.menuTypeId ?? null)
   const [portion, setPortion] = useState(menu?.portion ?? '')
+  const [levels, setLevels] = useState({
+    spiciness: menu?.spiciness ?? null, saltiness: menu?.saltiness ?? null, oiliness: menu?.oiliness ?? null,
+  })
+  const [options, setOptions] = useState({ solo_order: menu?.soloOrder ?? null, small_portion: menu?.smallPortion ?? null })
+  const [components, setComponents] = useState(menu?.components?.join('\n') ?? '')
+  const [seasonStart, setSeasonStart] = useState(menu?.seasonStart ?? '')
+  const [seasonEnd, setSeasonEnd] = useState(menu?.seasonEnd ?? '')
+  const seasonal = status === 'seasonal'
+  const canSell = status === 'on_sale' || seasonal
   const [photos, setPhotos] = useState<ReviewPhoto[]>(menu?.catalogPhoto ? [menu.catalogPhoto] : [])
   const [photoChanged, setPhotoChanged] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -161,9 +170,13 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
     try {
       await managementApi.save(restaurantId, menu, {
         name: name.trim(), price_krw: Number(price), sale_status: status,
-        soldout_today: status === 'on_sale' && soldout, cuisine_category: menu ? undefined : category,
+        soldout_today: canSell && soldout, cuisine_category: menu ? undefined : category,
         menu_type_id: typeId, portion: portion.trim() || null,
         photo_id: photoChanged ? photos[0]?.id ?? null : undefined,
+        details: {
+          ...levels, ...options, components: components.split('\n').map((item) => item.trim()).filter(Boolean),
+          season_start: seasonal ? seasonStart : null, season_end: seasonal ? seasonEnd : null,
+        },
       })
       toast(menu ? '변경 내용을 저장했어요.' : '메뉴를 추가했어요.')
       onSaved()
@@ -187,6 +200,12 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
             {managedStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
+        {seasonal && <div className="optional-scores">
+          <label>시즌 시작일 <input type="date" required value={seasonStart} max={seasonEnd || undefined}
+            onChange={(event) => setSeasonStart(event.target.value)} /></label>
+          <label>시즌 종료일 <input type="date" required value={seasonEnd} min={seasonStart || undefined}
+            onChange={(event) => setSeasonEnd(event.target.value)} /></label>
+        </div>}
         {!menu && <div className="field"><label htmlFor="manage-category">음식 분류</label>
           <select id="manage-category" value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>
             {menuCategories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -204,12 +223,35 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
         <div className="field"><label htmlFor="manage-portion">제공량</label>
           <input id="manage-portion" maxLength={80} value={portion} onChange={(event) => setPortion(event.target.value)} placeholder="예: 2인분" />
         </div>
+        <div className="optional-scores">
+          {([['spiciness', '맵기'], ['saltiness', '간'], ['oiliness', '기름짐']] as const).map(([key, label]) =>
+            <label key={key}>{label}
+              <select value={levels[key] ?? ''} onChange={(event) =>
+                setLevels({ ...levels, [key]: event.target.value === '' ? null : Number(event.target.value) })}>
+                <option value="">정보 없음</option>
+                {['없음', '약함', '보통', '강함'].map((item, value) => <option key={value} value={value}>{item}</option>)}
+              </select>
+            </label>)}
+        </div>
+        <div className="optional-scores">
+          {([['solo_order', '1인 주문'], ['small_portion', '소량 주문']] as const).map(([key, label]) =>
+            <label key={key}>{label}
+              <select value={options[key] == null ? '' : String(options[key])} onChange={(event) =>
+                setOptions({ ...options, [key]: event.target.value === '' ? null : event.target.value === 'true' })}>
+                <option value="">정보 없음</option><option value="true">가능</option><option value="false">불가</option>
+              </select>
+            </label>)}
+        </div>
+        <div className="field"><label htmlFor="manage-components">세트 구성품</label>
+          <textarea id="manage-components" maxLength={1514} value={components} onChange={(event) => setComponents(event.target.value)}
+            placeholder="구성품을 한 줄에 하나씩 입력해 주세요." />
+        </div>
         {hasLiveReviewMedia && <fieldset disabled={busy}>
           {photos.length === 0 && menu?.image && <div className="review-thumbs"><img src={menu.image} alt="기존 메뉴 사진" /></div>}
           <ReviewPhotoInput photos={photos} max={1} uploading={uploading} onUploading={setUploading}
             purpose={{ restaurantId, memberSubmission: false }} onChange={(value) => { setPhotos(value); setPhotoChanged(true) }} />
         </fieldset>}
-        {status === 'on_sale' && <label className="checkline"><input type="checkbox" checked={soldout} onChange={(event) => setSoldout(event.target.checked)} />오늘 품절</label>}
+        {canSell && <label className="checkline"><input type="checkbox" checked={soldout} onChange={(event) => setSoldout(event.target.checked)} />오늘 품절</label>}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button className="btn outline" type="button" disabled={busy || uploading} onClick={onCancel}>취소</button>

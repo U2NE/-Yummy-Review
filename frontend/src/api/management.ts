@@ -4,7 +4,7 @@ import { accountRequest, hasLiveReviews } from './reviews'
 export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
 
 export const managedStatuses = [
-  ['on_sale', '판매 중'], ['discontinued', '판매 종료'], ['unreleased', '출시 전 비공개'],
+  ['on_sale', '판매 중'], ['seasonal', '시즌 한정'], ['discontinued', '판매 종료'], ['unreleased', '출시 전 비공개'],
 ] as const
 
 export const menuCategories = [
@@ -21,6 +21,16 @@ interface MenuInput {
   menu_type_id?: Id | null
   portion?: string | null
   photo_id?: string | null
+  details?: {
+    spiciness: number | null
+    saltiness: number | null
+    oiliness: number | null
+    solo_order: boolean | null
+    small_portion: boolean | null
+    components: string[]
+    season_start: string | null
+    season_end: string | null
+  }
 }
 
 interface PriceChange {

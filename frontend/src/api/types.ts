@@ -32,6 +32,10 @@ export interface MenuQuery {
   maxWalk?: number
   menuTypeId?: Id
   excludeSoldout?: boolean
+  maxSpiciness?: number
+  portion?: 'small' | 'regular'
+  soloOrder?: boolean
+  cafeteria?: boolean
   sort?: MenuSort
 }
 
@@ -41,6 +45,8 @@ export interface RestaurantQuery {
   locationId?: Id
   openNow?: boolean
   maxWalk?: number
+  cafeteria?: boolean
+  soloFriendly?: boolean
   sort?: 'latest' | 'name'
 }
 

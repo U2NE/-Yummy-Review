@@ -40,6 +40,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
+            <Route path="search" element={<Home />} />
             <Route path="restaurants/:id" element={<RestaurantPage />} />
             <Route path="menus/:id" element={<MenuPage />} />
             <Route path="compare/:menuId" element={<Compare />} />

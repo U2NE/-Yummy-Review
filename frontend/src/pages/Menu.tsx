@@ -11,6 +11,8 @@ import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog, LiveCorrectionDialog } from '../components/CorrectionDialog'
 
+const intensityNames = ['없음', '약함', '보통', '강함']
+
 export default function MenuPage() {
   const id = Number(useParams().id)
   const { signedIn, member } = useAccount()
@@ -30,7 +32,8 @@ export default function MenuPage() {
   if (!detail.data) return <Loading />
   const { menu: m, restaurant: r, rating, categoryName, aspectAverages, menuType } = detail.data
   const archived = r.status === 'closed_permanently' || m.saleStatus === 'discontinued'
-  const soldOut = !archived && m.soldOutDates.includes(todayKst())
+  const outOfSeason = m.saleStatus === 'seasonal' && m.inSeason === false
+  const soldOut = !archived && !outOfSeason && m.soldOutDates.includes(todayKst())
   const aspects: Array<[string, number | null]> = [
     ['맛', aspectAverages.taste],
     ['가성비', aspectAverages.value],
@@ -49,6 +52,7 @@ export default function MenuPage() {
             {m.recommended && <span className="tag coral">학생 추천</span>}
             {soldOut && <span className="tag red">오늘 품절</span>}
             {archived && <span className="tag gray">{r.status === 'closed_permanently' ? '폐업 가게 메뉴' : '판매 종료'}</span>}
+            {m.saleStatus === 'seasonal' && <span className="tag gray">{outOfSeason ? '판매 기간 외' : '시즌 한정'}</span>}
             {m.unverified && <span className="tag yellow">확인 전</span>}
             <span className="tag">{categoryName}</span>
           </div>
@@ -69,6 +73,15 @@ export default function MenuPage() {
             ? '공개 메뉴 기준 · 매장 가격과 다를 수 있어요.'
             : `현재 가격 · 확인일 ${dotDate(m.priceVerifiedAt)}`}</p>
           {m.portion && <p className="muted">제공량 {m.portion}</p>}
+          {m.saleStatus === 'seasonal' && m.seasonStart && m.seasonEnd &&
+            <p className="muted">판매 기간 {dotDate(m.seasonStart)} ~ {dotDate(m.seasonEnd)}</p>}
+          <div className="tagrow">
+            {([['맵기', m.spiciness], ['간', m.saltiness], ['기름짐', m.oiliness]] as const).map(([label, level]) =>
+              level != null && <span className="tag gray" key={label}>{label} {intensityNames[level]}</span>)}
+            {m.soloOrder && <span className="tag gray">1인 주문 가능</span>}
+            {m.smallPortion && <span className="tag gray">소량 주문 가능</span>}
+          </div>
+          {Boolean(m.components?.length) && <p className="muted">세트 구성 {m.components?.join(' · ')}</p>}
           <div className="score-banner">
             <span className="score">{rating.average != null ? score1(rating.average) : '–'}</span>
             <div>
@@ -82,10 +95,10 @@ export default function MenuPage() {
             </div>
           </div>
           <div className="head-actions">
-            {!archived && (!isLive || hasLiveReviews) && <Link className="btn" to={`/write/${m.id}`}>
+            {!archived && !outOfSeason && (!isLive || hasLiveReviews) && <Link className="btn" to={`/write/${m.id}`}>
               이 메뉴 리뷰 쓰기 ↗
             </Link>}
-            {!archived && menuType && (
+            {!archived && !outOfSeason && menuType && (
               <Link className="btn outline" to={isLive ? `/compare/${menuType.id}?menu=${m.id}` : `/compare/${m.id}`}>
                 같은 종류 비교
               </Link>
