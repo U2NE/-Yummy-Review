@@ -52,6 +52,7 @@ export default function MyReviews() {
                 ? <Link className="inline-link" to={`/menus/${review.menuId}`}>메뉴 보기 →</Link>
                 : <Link className="inline-link" to={`/restaurants/${review.restaurantId}`}>가게 보기 →</Link>}
               <ReviewItem review={review} onChanged={review.status === 'public' ? reviews.reload : undefined} />
+              {review.edited && <Link className="inline-link" to={`/me/reviews/${review.id}/revisions`}>수정 이력 보기 →</Link>}
               {review.status === 'hidden' && <div className="notice">{review.moderationStatus === 'temp_hidden' ? '신고 검토 중' : '운영팀 숨김 처리'}</div>}
               {review.decisionReason && <p className="notice">운영팀 처리 사유 · {review.decisionReason}</p>}
               {hasLiveModeration && (review.moderationStatus === 'hidden' || review.moderationStatus === 'removed') &&

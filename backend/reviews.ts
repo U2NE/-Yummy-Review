@@ -84,6 +84,14 @@ export function createReviews(db: Supabase) {
       return { data: await withReviewPhotos(db, result.items, token), meta: { page, page_size, total: result.total } }
     },
     get,
+    async revisions(id: number, params: URLSearchParams, token: string | undefined) {
+      const { page, page_size, offset } = readPage(params)
+      if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
+      const { items, total } = await db.rpc<{ items: object[]; total: number }>('hanip_my_review_revisions', {
+        p_review_id: id, p_limit: page_size, p_offset: offset,
+      }, token)
+      return { data: items, meta: { page, page_size, total } }
+    },
     async listRestaurant(id: number, params: URLSearchParams, token?: string, managed = false) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')

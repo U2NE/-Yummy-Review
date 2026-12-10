@@ -60,6 +60,13 @@ interface ReviewPage {
   meta: { page: number; page_size: number; total: number }
 }
 
+export interface ReviewRevision {
+  revision_no: number
+  edited_at: string
+  snapshot: Partial<Pick<ReviewRow, 'overall_score' | 'taste_score' | 'value_score' | 'portion_score' |
+    'restaurant_scores' | 'comment' | 'sponsored' | 'updated_at'>> & { photo_ids?: string[] }
+}
+
 export type DraftInput = Omit<MenuReviewInput, 'overallScore'> & { overallScore: number | null }
 export type PhotoPurpose = 'review' | 'evidence' | { restaurantId: Id; memberSubmission: boolean }
 export interface ReviewDraft {
@@ -153,6 +160,9 @@ export const reviewsApi = {
   listForMenu: async (id: Id) => (await list(`/menus/${id}/reviews`, false)).filter((r): r is MenuReview => r.reviewType === 'menu'),
   listForRestaurant: async (id: Id) => (await list(`/restaurants/${id}/reviews`, false)).filter((r): r is RestaurantReview => r.reviewType === 'restaurant'),
   listMine: () => list('/me/reviews', true),
+  revisions: (id: string, page: number) => accountRequest<{ data: ReviewRevision[]; meta: ReviewPage['meta'] }>(
+    `/me/reviews/${encodeURIComponent(id)}/revisions?page=${page}&page_size=20`,
+  ),
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
   },

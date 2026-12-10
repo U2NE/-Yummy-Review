@@ -18,6 +18,7 @@ import AccountLogin from './pages/AccountLogin'
 import AccountPassword from './pages/AccountPassword'
 import PrivateProfile from './pages/PrivateProfile'
 import MyReviews from './pages/MyReviews'
+import MyReviewRevisions from './pages/MyReviewRevisions'
 import MyDrafts from './pages/MyDrafts'
 import LiveOwner from './pages/LiveOwner'
 import { hasLiveManagement } from './api/management'
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="write/restaurant/:restaurantId" element={hasLiveReviews ? <RequireMember school><NewRestaurantReview /></RequireMember> : unavailable} />
             <Route path="reviews/:reviewId/edit" element={edit} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
+            <Route path="me/reviews/:id/revisions" element={hasLiveReviews ? <RequireMember><MyReviewRevisions /></RequireMember> : unavailable} />
             <Route path="account/profile" element={hasLiveReviews ? <RequireMember><PrivateProfile /></RequireMember> : unavailable} />
             <Route path="me/drafts" element={hasLiveReviews ? <RequireMember><MyDrafts /></RequireMember> : unavailable} />
             <Route path="me/corrections" element={hasLiveReviewMedia ? <RequireMember><MyCorrections /></RequireMember> : unavailable} />

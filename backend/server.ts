@@ -63,13 +63,14 @@ const server = createServer(async (request, response) => {
     const [, api, version, resource, id, child, extra, date, overflow] = url.pathname.split('/')
     const method = request.method
     const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
+    const revisionsRoute = Boolean(reviews && method === 'GET' && resource === 'me' && id === 'reviews' && child && extra === 'revisions')
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
         || (resource === 'admin' && id === 'categories'))) && !(moderation && resource === 'admin')
         && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests')
         && !(ownerRequests && resource === 'admin' && id === 'owner-requests')
         && !(categorySuggestions && resource === 'admin' && id === 'category-suggestions')
-        && !(menuContributions && resource === 'admin' && id === 'menu-contributions'))) {
+        && !(menuContributions && resource === 'admin' && id === 'menu-contributions') && !revisionsRoute)) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
     if (restaurantRequests) {
@@ -165,6 +166,7 @@ const server = createServer(async (request, response) => {
       if (method === 'GET' && resource === 'me') {
         const token = accessToken(request)
         if (id === 'reviews' && !child) return send(response, 200, await reviews.list(null, url.searchParams, token))
+        if (revisionsRoute && child) return send(response, 200, await reviews.revisions(readId(child), url.searchParams, token))
         if (id === 'reviews' && child) return send(response, 200, { data: await reviews.get(readId(child), token) })
       }
       if (method === 'GET' && resource === 'menus' && id && child === 'reviews') {
