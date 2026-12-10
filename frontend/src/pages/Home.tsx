@@ -23,6 +23,8 @@ export default function Home() {
   const excludeSoldout = isLive && params.get('in_stock') === '1'
   const rawPrice = params.get('max_price')
   const maxPrice = isLive && rawPrice && /^\d+$/.test(rawPrice) && Number(rawPrice) <= 2147483647 ? Number(rawPrice) : undefined
+  const rawWalk = params.get('max_walk')
+  const maxWalk = isLive && rawWalk && /^\d+$/.test(rawWalk) && Number(rawWalk) <= 2147483647 ? Number(rawWalk) : undefined
   const q = params.get('q')?.trim().slice(0, 100) ?? ''
   const requestedSort = params.get('sort')
   const menuSorts: MenuSort[] = isLive ? ['latest', 'price'] : ['rating', 'price', 'reviews']
@@ -44,11 +46,11 @@ export default function Home() {
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
   const types = useAsync(api.listMenuTypes, [])
-  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice,
+  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice, maxWalk,
     menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, sort: menuSort }),
-    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, menuTypeId, excludeSoldout, menuSort])
-  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, sort: restaurantSort }) : Promise.resolve([]),
-    [restaurantMode, q, categoryId, locationId, openNow, restaurantSort])
+    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, menuSort])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, maxWalk, sort: restaurantSort }) : Promise.resolve([]),
+    [restaurantMode, q, categoryId, locationId, openNow, maxWalk, restaurantSort])
   const visible = restaurantMode ? restaurants : menus
   const featured = useAsync(async () => isLive
     ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
@@ -155,6 +157,7 @@ export default function Home() {
             <div>
               <div className="eyebrow mint">Campus picks</div>
               <h2>오늘 뭐 먹지?</h2>
+              {hasLiveReviews && <Link className="inline-link" to="/restaurant-requests/new">새 가게 등록 요청 ↗</Link>}
             </div>
             <div className="segmented">
               <button className={locationId == null ? 'active' : ''} onClick={() => updateQuery({ location: undefined })}>
@@ -197,6 +200,15 @@ export default function Home() {
           {isLive && <div className="filters catalog-constraints">
             <label className="chip"><input type="checkbox" checked={openNow}
               onChange={(event) => updateQuery({ open: event.target.checked ? 1 : undefined })} /> 지금 영업 중</label>
+            <form className="catalog-price" onSubmit={(event) => {
+              event.preventDefault()
+              const walk = new FormData(event.currentTarget).get('walk')
+              updateQuery({ max_walk: typeof walk === 'string' ? walk : undefined })
+            }}>
+              <label>도보 상한 <input key={maxWalk} name="walk" type="number" min={0} max={2147483647} step={1}
+                defaultValue={maxWalk} placeholder="분" /></label>
+              <button className="chip" type="submit">적용</button>
+            </form>
             {!restaurantMode && <>
               <label className="chip">메뉴 종류 <select value={menuTypeId ?? ''} onChange={(event) =>
                 updateQuery({ type: event.target.value || undefined })}>
@@ -215,8 +227,9 @@ export default function Home() {
                 <button className="chip" type="submit">적용</button>
               </form>
             </>}
-            {(openNow || maxPrice !== undefined || excludeSoldout || menuTypeId !== undefined) &&
-              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined, max_price: undefined, type: undefined })}>조건 초기화</button>}
+            {(openNow || maxPrice !== undefined || maxWalk !== undefined || excludeSoldout || menuTypeId !== undefined) &&
+              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined,
+                max_price: undefined, max_walk: undefined, type: undefined })}>조건 초기화</button>}
           </div>}
           <div className="menu-grid">
             {!visible.error && !visible.data && <div className="empty" role="status">불러오는 중…</div>}

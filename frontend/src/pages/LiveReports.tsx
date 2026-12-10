@@ -60,6 +60,7 @@ function ReportQueue() {
         <Link className="inline-link" to="/admin/service-seasons">학기·방학 운영 기간 →</Link>
         <Link className="inline-link" to="/admin/categories/menu-types">메뉴 종류 관리 →</Link>
       </div>}
+      <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (
         <>
           {!queue.data.length && <p>이 페이지에 미처리 신고가 없어요.</p>}

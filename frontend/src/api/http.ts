@@ -55,23 +55,25 @@ export function createHttpApi(base: string): HanipApi {
     listFoodCategories: async () => (await categories()).foods,
     listMenuTypes: async () => (await categories()).menu_types,
     getHomeStats: () => data('/home-stats'),
-    listMenus: ({ q, categoryId, locationId, openNow, maxPrice, menuTypeId, excludeSoldout, sort = 'latest' }) => {
+    listMenus: ({ q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, sort = 'latest' }) => {
       const query = new URLSearchParams({ sort: order[sort] })
       if (q) query.set('q', q)
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       if (openNow) query.set('open_now', 'true')
       if (maxPrice !== undefined) query.set('max_price', String(maxPrice))
+      if (maxWalk !== undefined) query.set('max_walk_minutes', String(maxWalk))
       if (menuTypeId !== undefined) query.set('menu_type_id', String(menuTypeId))
       if (excludeSoldout) query.set('exclude_soldout', 'true')
       return menus('/menus', query)
     },
-    listRestaurants: ({ q, categoryId, locationId, openNow, sort = 'latest' }) => {
+    listRestaurants: ({ q, categoryId, locationId, openNow, maxWalk, sort = 'latest' }) => {
       const query = new URLSearchParams({ sort: sort === 'name' ? 'name_asc' : 'latest' })
       if (q) query.set('q', q)
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       if (openNow) query.set('open_now', 'true')
+      if (maxWalk !== undefined) query.set('max_walk_minutes', String(maxWalk))
       return collect<RestaurantResult>('/restaurants', query, (item) => item.restaurant.id)
     },
     getMenu: async (id) => cover(await data<MenuDetail>(`/menus/${id}`)),

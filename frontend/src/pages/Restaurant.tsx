@@ -89,6 +89,7 @@ export default function RestaurantPage() {
               </span>
             ))}
             <span className="tag gray">{locationName}</span>
+            {r.isCafeteria && <span className="tag gray">학식당</span>}
             {r.tags.map((t) => (
               <span key={t} className="tag gray">
                 {t}
@@ -97,8 +98,9 @@ export default function RestaurantPage() {
           </div>
           <h1>{r.name}</h1>
           <p>
-            {r.tagline}　⌖ {r.address}
+            {r.tagline}　⌖ {r.address}{r.walkMinutes === null ? '' : ` · 도보 ${r.walkMinutes}분`}
           </p>
+          {(r.building || r.contractor) && <p>{[r.building, r.contractor].filter(Boolean).join(' · ')}</p>}
           <div className="tagrow">
             {r.catalogSourceUrl && <a className="inline-link" href={r.catalogSourceUrl} target="_blank" rel="noreferrer">가게 정보 출처 ↗</a>}
             {r.instagramPostCode && <a className="inline-link" href="#restaurant-photo">사진 보기 ↓</a>}

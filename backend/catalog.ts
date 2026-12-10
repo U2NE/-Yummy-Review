@@ -24,6 +24,13 @@ interface RestaurantRow {
   hanip_photo_caption: string | null
   hanip_instagram_post_code: string | null
   hanip_hours_verified_at: string | null
+  hanip_walk_minutes: number | null
+  hanip_phone: string | null
+  hanip_is_cafeteria: boolean
+  hanip_building: string | null
+  hanip_contractor: string | null
+  hanip_solo_friendly: boolean | null
+  hanip_food_codes: string[]
 }
 
 interface MenuRow {
@@ -46,6 +53,8 @@ const restaurantFields = [
   'id', 'name', 'address', 'region', 'description', 'hanip_catalog_source_url',
   'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
   'hanip_hours_verified_at',
+  'hanip_walk_minutes', 'hanip_phone', 'hanip_is_cafeteria', 'hanip_building', 'hanip_contractor',
+  'hanip_solo_friendly', 'hanip_food_codes',
 ].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
@@ -78,6 +87,14 @@ function flag(params: URLSearchParams, name: string) {
   return value === 'true'
 }
 
+function limit(params: URLSearchParams, key: string) {
+  const text = params.get(key)
+  if (text === null) return null
+  const value = Number(text)
+  if (!/^\d+$/.test(text) || value > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '숫자 검색 조건을 확인해 주세요.')
+  return value
+}
+
 export function createCatalog(db: Supabase, reviews?: Reviews, management?: Management) {
   let cached: { until: number; data: ReturnType<typeof load> } | undefined
   async function load() {
@@ -96,6 +113,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     const foods = [...new Set([
       ...menus.map((menu) => menu.cuisine_category),
       ...restaurants.map((restaurant) => restaurant.hanip_cuisine_category).filter((code) => code != null),
+      ...restaurants.flatMap((restaurant) => restaurant.hanip_food_codes),
     ])]
       .map((key) => cuisines.get(key)).filter((entry) => entry != null).sort((a, b) => a.id - b.id)
     const restaurantCategories = new Map<number, Set<number>>()
@@ -107,17 +125,20 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       restaurantCategories.set(menu.restaurant_id, categories)
     }
     for (const row of restaurants) {
-      const category = row.hanip_cuisine_category && cuisines.get(row.hanip_cuisine_category)
-      if (!category) continue
       const categories = restaurantCategories.get(row.id) ?? new Set<number>()
-      categories.add(category.id)
+      for (const code of [row.hanip_cuisine_category, ...row.hanip_food_codes]) {
+        const category = code === null ? undefined : cuisines.get(code)
+        if (category) categories.add(category.id)
+      }
       restaurantCategories.set(row.id, categories)
     }
     const restaurantById = new Map(restaurants.map((row): [number, Restaurant] => [row.id, {
       id: publicId(row.id), name: row.name, address: row.address ?? '', tagline: row.description ?? undefined,
       locationCategoryId: row.region ? locationIds.get(row.region) ?? null : null,
       categoryIds: [...(restaurantCategories.get(row.id) ?? [])],
-      walkMinutes: null, tags: [], status: 'open', infoVerifiedAt: row.hanip_hours_verified_at,
+      walkMinutes: row.hanip_walk_minutes, phone: row.hanip_phone ?? undefined, isCafeteria: row.hanip_is_cafeteria,
+      building: row.hanip_building ?? undefined, contractor: row.hanip_contractor ?? undefined,
+      soloFriendly: row.hanip_solo_friendly ?? undefined, tags: [], status: 'open', infoVerifiedAt: row.hanip_hours_verified_at,
       hoursVerifiedAt: row.hanip_hours_verified_at,
       hours: hours.byRestaurant.get(row.id)?.hours ?? [],
       overrides: hours.byRestaurant.get(row.id)?.overrides ?? [],
@@ -190,6 +211,12 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
   return {
     invalidate() { cached = undefined },
     async seasons() { return (await snapshot()).seasons },
+    async requestCategories(locationId: number, foodIds: number[]) {
+      const region = (await snapshot()).locations.find((value) => value.id === locationId)?.name
+      const codes = [...cuisines.entries()].filter(([, item]) => foodIds.includes(item.id)).map(([name]) => name)
+      if (!region || codes.length !== foodIds.length) throw new ApiError(422, 'INVALID_INPUT', '위치와 음식 분류를 확인해 주세요.')
+      return { region, codes }
+    },
     async managedRestaurants(ids: number[], isAdmin: boolean) {
       const { restaurantById } = await snapshot()
       return [...restaurantById.values()].filter((restaurant) => isAdmin || ids.includes(restaurant.id))
@@ -226,11 +253,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const typeFilter = compareType ?? (requestedType === null ? null : readId(requestedType))
       const openNow = flag(params, 'open_now')
       const excludeSoldout = flag(params, 'exclude_soldout')
-      const priceParam = params.get('max_price')
-      const maxPrice = priceParam === null ? null : Number(priceParam)
-      if (priceParam !== null && (!/^\d+$/.test(priceParam) || maxPrice! > 2_147_483_647)) {
-        throw new ApiError(400, 'INVALID_INPUT', '가격 상한을 확인해 주세요.')
-      }
+      const maxPrice = limit(params, 'max_price')
+      const maxWalk = limit(params, 'max_walk_minutes')
       const sort = params.get('sort') ?? (compareType === undefined ? 'latest' : 'price_asc')
       if (search.length > 100 || !['latest', 'price_asc', 'rating_desc', 'reviews_desc', 'distance_asc'].includes(sort)) {
         throw new ApiError(400, 'INVALID_INPUT', '검색 또는 정렬 조건이 올바르지 않아요.')
@@ -250,6 +274,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           && (food == null || cuisines.get(row.cuisine_category)?.id === food)
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))
+          && (maxWalk === null || (restaurant.walkMinutes !== null && restaurant.walkMinutes <= maxWalk))
           && (!search || `${row.name} ${restaurant.name} ${typeName}`.toLocaleLowerCase('ko').includes(search))
       })
       if (excludeSoldout && management) {
@@ -306,6 +331,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const food = params.has('food_category_id') ? readId(params.get('food_category_id')!) : null
       const sort = params.get('sort') ?? 'latest'
       const openNow = flag(params, 'open_now')
+      const maxWalk = limit(params, 'max_walk_minutes')
       if (search.length > 100 || !['latest', 'name_asc'].includes(sort)) {
         throw new ApiError(400, 'INVALID_INPUT', '검색 또는 정렬 조건이 올바르지 않아요.')
       }
@@ -314,6 +340,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         (location === null || row.locationCategoryId === location)
         && (food === null || row.categoryIds.includes(food))
         && (!openNow || todayHours(row.hours, row.overrides, data.seasons).status === 'open')
+        && (maxWalk === null || (row.walkMinutes !== null && row.walkMinutes <= maxWalk))
         && (!search || row.name.toLocaleLowerCase('ko').includes(search)),
       )
       rows.sort((a, b) => sort === 'name_asc' ? a.name.localeCompare(b.name, 'ko') || a.id - b.id : b.id - a.id)
@@ -330,3 +357,5 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     },
   }
 }
+
+export type Catalog = ReturnType<typeof createCatalog>

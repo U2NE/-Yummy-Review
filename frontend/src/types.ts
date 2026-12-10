@@ -65,6 +65,10 @@ export interface Restaurant {
   tags: string[] // restaurant_tags
   status: RestaurantStatus
   phone?: string
+  isCafeteria?: boolean
+  building?: string
+  contractor?: string
+  soloFriendly?: boolean
   tagline?: string
   infoVerifiedAt: IsoDate | null // R-15 영업 정보 마지막 확인일
   hours: RestaurantHours[]

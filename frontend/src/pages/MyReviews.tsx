@@ -17,7 +17,10 @@ export default function MyReviews() {
     <div className="wrap page">
       <Breadcrumbs items={[{ label: '내 리뷰' }]} />
       <PageHeading eyebrow="My reviews" title="내 리뷰" />
-      <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
+      <div className="tagrow">
+        <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
+        <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
+      </div>
       {reviews.error ? <ErrorBox error={reviews.error} /> : !reviews.data ? <Loading /> : (
         <div className="panel">
           {reviews.data.length === 0 && <p>아직 작성한 리뷰가 없어요.</p>}

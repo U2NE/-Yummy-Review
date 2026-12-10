@@ -7,6 +7,7 @@ import { createManagement } from './management.ts'
 import { existingAccount } from './account.ts'
 import { createModeration } from './moderation.ts'
 import { createHoursManagement } from './hours.ts'
+import { createRestaurantRequests } from './restaurant-requests.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -20,6 +21,7 @@ const hours = management && createHoursManagement(db)
 const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
+const restaurantRequests = reviews && createRestaurantRequests(db, catalog)
 
 function send(response: ServerResponse, status: number, payload: object) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -35,8 +37,27 @@ const server = createServer(async (request, response) => {
     const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
-        || (resource === 'admin' && id === 'categories' && child === 'menu_types'))) && !(moderation && resource === 'admin'))) {
+        || (resource === 'admin' && id === 'categories' && child === 'menu_types'))) && !(moderation && resource === 'admin')
+        && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
+    }
+    if (restaurantRequests) {
+      if (resource === 'restaurant-requests' && method === 'POST' && !id) {
+        const token = accessToken(request)
+        return send(response, 201, { data: await restaurantRequests.submit(await readJson(request), token) })
+      }
+      if (resource === 'me' && id === 'restaurant-requests' && !child && method === 'GET') {
+        return send(response, 200, await restaurantRequests.list(false, url.searchParams, accessToken(request)))
+      }
+      if (resource === 'admin' && id === 'restaurant-requests') {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) return send(response, 200, await restaurantRequests.list(true, url.searchParams, token))
+        if (method === 'POST' && child && (extra === 'approve' || extra === 'reject')) {
+          const data = await restaurantRequests.decide(readId(child), extra === 'approve', await readJson(request), token)
+          catalog.invalidate()
+          return send(response, 200, { data })
+        }
+      }
     }
     if (method === 'GET' && resource === 'me' && !id) {
       const token = accessToken(request)
