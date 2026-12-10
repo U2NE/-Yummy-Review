@@ -307,16 +307,17 @@ const server = createServer(async (request, response) => {
         if (!child) return send(response, 201, { data: await accountActions.change(await readJson(request), token) })
         if (extra === 'approve') return send(response, 200, { data: await accountActions.approve(readId(child), token) })
       }
-      if (appeals && resource === 'appeals' && !id && method === 'POST') {
+      if (appeals && (resource === 'appeals' || resource === 'account-appeals') && !id && method === 'POST') {
         const token = accessToken(request)
-        return send(response, 201, { data: await appeals.submit(await readJson(request), token) })
+        return send(response, 201, { data: await appeals.submit(await readJson(request), token, resource === 'account-appeals') })
       }
-      if (appeals && id === 'appeals' && !child && method === 'GET' && (resource === 'me' || resource === 'admin')) {
-        return send(response, 200, await appeals.list(resource === 'admin', url.searchParams, accessToken(request)))
-      }
-      if (appeals && resource === 'admin' && id === 'appeals' && child && extra === 'resolve' && method === 'POST') {
-        const token = accessToken(request)
-        return send(response, 200, { data: await appeals.resolve(readId(child), await readJson(request), token) })
+      if (appeals && (id === 'appeals' || id === 'account-appeals') && (resource === 'me' || resource === 'admin')) {
+        const account = id === 'account-appeals'
+        if (!child && method === 'GET') return send(response, 200, await appeals.list(resource === 'admin', url.searchParams, accessToken(request), account))
+        if (resource === 'admin' && child && extra === 'resolve' && method === 'POST') {
+          const token = accessToken(request)
+          return send(response, 200, { data: await appeals.resolve(readId(child), await readJson(request), token, account) })
+        }
       }
       if (resource === 'admin' && id === 'rating-holds' && !child && method === 'GET') {
         return send(response, 200, await moderation.ratingHolds(url.searchParams, accessToken(request)))

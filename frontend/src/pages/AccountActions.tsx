@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { accountActionsApi, type AccountAction, type AccountActionEntry } from '../api/account-actions'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
@@ -29,6 +30,9 @@ function AccountActionList({ admin }: { admin: boolean }) {
   return <div className="wrap page">
     <Breadcrumbs items={[{ label: admin ? '신고 검토' : '내 리뷰', to: admin ? '/admin' : '/me/reviews' }, { label: title }]} />
     <h1>{title}</h1>
+    <Link className="inline-link" to={admin ? '/admin/account-appeals' : '/me/account-appeals'}>
+      {admin ? '계정 정지 이의제기 검토 →' : '내 계정 정지 이의제기 →'}
+    </Link>
     {admin && <AccountActionForm onDone={() => { setPage(1); result.reload() }} />}
     {!admin && member?.writing_suspended && <p className="notice">운영팀의 결정으로 작성 권한이 정지됐어요.</p>}
     {result.error ? <ErrorBox error={result.error} /> : !result.data ? <Loading /> : <>
@@ -41,6 +45,7 @@ function AccountActionList({ admin }: { admin: boolean }) {
         {admin && <p>{entry.nickname} · <code>{entry.target_id}</code></p>}
         <p>{entry.reason}</p>
         <p>{dotDateTime(entry.executed_at ?? entry.created_at)}</p>
+        {!admin && entry.active_suspension && <Link className="inline-link" to={`/me/account-appeals?action=${entry.id}`}>이 정지에 이의제기 →</Link>}
         {admin && !entry.executed_at && member?.user_id !== entry.target_id && (
           <ApproveAction entry={entry} onDone={result.reload} />
         )}

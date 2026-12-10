@@ -14,6 +14,18 @@ export interface ReviewAppeal {
   review: ReviewRow | null
 }
 
+interface AccountAppeal {
+  id: string
+  action_id: string
+  action_at: string
+  action_reason: string
+  nickname: string
+  reason: string
+  state: ReviewAppeal['state']
+  created_at: string
+  decision_reason: string | null
+}
+
 export const appealsApi = {
   submit: (id: string, reason: string) => accountRequest('/appeals', 'POST', { review_id: id, reason }),
   async list(admin: boolean, page: number) {
@@ -24,4 +36,10 @@ export const appealsApi = {
   },
   resolve: (id: string, accept: boolean, reason: string) =>
     accountRequest(`/admin/appeals/${id}/resolve`, 'POST', { accept, reason }),
+  submitAccount: (id: string, reason: string) => accountRequest('/account-appeals', 'POST', { action_id: id, reason }),
+  accountList: (admin: boolean, page: number) => accountRequest<{ data: AccountAppeal[]; meta: { total: number; page_size: number } }>(
+    `/${admin ? 'admin' : 'me'}/account-appeals?page=${page}`,
+  ),
+  resolveAccount: (id: string, accept: boolean, reason: string) =>
+    accountRequest(`/admin/account-appeals/${id}/resolve`, 'POST', { accept, reason }),
 }

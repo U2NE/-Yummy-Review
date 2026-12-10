@@ -11,6 +11,7 @@ export interface AccountActionEntry {
   created_at: string
   executed_at: string | null
   approvals: number
+  active_suspension?: boolean
   approved_by_me: boolean
 }
 
