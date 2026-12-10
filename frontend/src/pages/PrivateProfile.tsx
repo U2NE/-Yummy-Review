@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { privateProfileApi, type PrivateDetails, type PrivateProfile, type SchoolChallenge } from '../api/private-profile'
-import { accountRequest, type Member } from '../api/reviews'
+import { accountRequest, auth, type Member } from '../api/reviews'
 import { Breadcrumbs } from '../components/ui'
-import { ErrorBox, Loading } from '../components/feedback'
+import { Dialog, ErrorBox, Loading, useToast } from '../components/feedback'
 import { useAccount } from '../lib/account'
 import { dotDateTime } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
@@ -27,7 +27,63 @@ export default function PrivateProfilePage() {
       <ProfileForm key={member?.user_id} profile={profile.data} reload={profile.reload}
         suspended={Boolean(member?.writing_suspended)} available={mail.data} availabilityError={mail.error} />
     )}
+    <WithdrawalForm />
   </div>
+}
+
+function WithdrawalForm() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [deleteReviews, setDeleteReviews] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
+
+  async function withdraw() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    let message = '계정 탈퇴를 완료했어요.'
+    try {
+      const result = await accountRequest<{ data: { status: 'pending' } } | undefined>(
+        '/me/withdraw', 'POST', { confirm: true, delete_reviews: deleteReviews },
+      )
+      if (result?.data.status === 'pending') message = '탈퇴 요청을 저장했어요. 로그인 세션을 정리 중이에요.'
+    } catch (error) {
+      setError(error as Error)
+      setBusy(false)
+      setOpen(true)
+      return
+    }
+    await auth?.auth.signOut({ scope: 'local' }).catch(() => {})
+    navigate('/', { replace: true })
+    toast(message)
+  }
+
+  function close() {
+    setOpen(false)
+    setDeleteReviews(false)
+    setError(null)
+  }
+
+  return <section className="auth-form">
+    <h2>계정 탈퇴</h2>
+    <button className="btn outline" disabled={busy} onClick={() => setOpen(true)}>계정 탈퇴하기</button>
+    <Dialog open={open} onClose={close}>
+      <h2>계정을 탈퇴할까요?</h2>
+      <p>저장한 회원 정보와 리뷰 초안이 삭제되고 모든 로그인 세션이 종료돼요. 탈퇴는 되돌릴 수 없어요.</p>
+      <p>공개 리뷰는 ‘탈퇴한 사용자’로 표시돼요. 아래 항목을 선택하면 작성한 리뷰도 공개에서 내려가요.</p>
+      <label className="checkline">
+        <input type="checkbox" checked={deleteReviews} disabled={busy} onChange={(event) => setDeleteReviews(event.target.checked)} />
+        작성한 리뷰도 삭제하기
+      </label>
+      {error && <ErrorBox error={error} />}
+      <div className="form-actions">
+        <button className="btn outline" disabled={busy} onClick={close}>취소</button>
+        <button className="btn" disabled={busy} onClick={() => void withdraw()}>{busy ? '처리 중…' : '탈퇴 확인'}</button>
+      </div>
+    </Dialog>
+  </section>
 }
 
 function NicknameForm({ member }: { member: Member }) {

@@ -16,6 +16,7 @@ import { createCategorySuggestions } from './category-suggestions.ts'
 import { createAppeals } from './appeals.ts'
 import { createAccountActions } from './account-actions.ts'
 import { configuredSchoolMailer, createPrivateProfile, createSchoolVerification } from './school-verification.ts'
+import { createWithdrawal } from './withdrawal.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -38,6 +39,7 @@ const ownerRequests = management && createOwnerRequests(db)
 const categorySuggestions = management && createCategorySuggestions(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
 const trustedDb = serverKey ? createSupabase(SUPABASE_URL, serverKey, serverKey) : undefined
+const withdrawal = reviews && trustedDb ? createWithdrawal(db, trustedDb) : undefined
 const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && trustedDb
   ? createReviewMedia(db, trustedDb) : undefined
 const privateProfile = reviews && createPrivateProfile(db)
@@ -56,6 +58,11 @@ if (reviews && trustedDb) {
       await reviewMedia?.cleanup()
     } catch {
       console.error('Review media cleanup will retry on the next run.')
+    }
+    try {
+      await withdrawal?.retryPending()
+    } catch {
+      console.error('Account withdrawals will retry on the next run.')
     }
   }
   let cleaning = false
@@ -145,6 +152,13 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { data: { ...member, ...access } })
     }
     if (reviews) {
+      if (resource === 'me' && id === 'withdraw' && !child && method === 'POST') {
+        const token = accessToken(request)
+        if (!withdrawal) throw new ApiError(503, 'WITHDRAWAL_UNAVAILABLE', '탈퇴 처리를 잠시 사용할 수 없어요.')
+        const result = await withdrawal.withdraw(await readJson(request), token)
+        if (result === 'pending') return send(response, 202, { data: { status: result } })
+        return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+      }
       if (privateProfile && resource === 'me' && id === 'private' && !child && (method === 'GET' || method === 'PATCH')) {
         const token = accessToken(request)
         const data = method === 'GET' ? await privateProfile.get(token) : await privateProfile.change(await readJson(request), token)
