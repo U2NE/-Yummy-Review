@@ -136,10 +136,10 @@ const server = createServer(async (request, response) => {
         return send(response, 200, { data })
       }
     }
-    if (method === 'GET' && resource === 'me' && !id) {
+    if (resource === 'me' && !id && (method === 'GET' || (method === 'PATCH' && reviews))) {
       const token = accessToken(request)
       const [member, access] = await Promise.all([
-        reviews ? reviews.me(token) : existingAccount(db, token),
+        reviews ? (method === 'PATCH' ? reviews.changeNickname(await readJson(request), token) : reviews.me(token)) : existingAccount(db, token),
         roleLookup?.access(token),
       ])
       return send(response, 200, { data: { ...member, ...access } })

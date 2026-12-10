@@ -119,6 +119,7 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
   const { menu: m, restaurant: r } = detail
   const prev = editing?.review
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const toast = useToast()
   const { member } = useAccount()
   const publishedAllowed = !hasLiveReviews || Boolean(member?.school_verified && member.writing_enabled)
@@ -151,13 +152,15 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
     comment: comment.trim() || undefined, sponsored,
   }
   const photoIds = hasLiveReviewMedia ? photos.map(({ id }) => id) : undefined
-  const saveDraft = async () => {
+  const profilePath = `/account/profile?next=${encodeURIComponent(pathname + search)}`
+  const saveDraft = async (next?: string) => {
     if (busy || uploading) return
     setBusy(true)
     try {
       setDraft(await reviewsApi.saveDraft(m.id, payload, draft, photoIds))
       setDirty(false)
       toast('리뷰를 임시 저장했어요.')
+      if (next) navigate(next)
     } catch (error) {
       toast((error as Error).message)
     } finally {
@@ -295,10 +298,11 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
           </fieldset>
 
           {!publishedAllowed && <p className="notice">{member?.writing_suspended
-            ? '운영팀의 결정으로 작성 권한이 정지됐어요.' : <>작성 중인 내용은 임시 저장할 수 있어요.{' '}
-              <Link to={member?.writing_enabled ? '/account/profile' : '/account/password'}>
-                {member?.writing_enabled ? '학교 이메일 인증하기 →' : '비밀번호 변경하기 →'}
-              </Link></>}</p>}
+            ? '운영팀의 결정으로 작성 권한이 정지됐어요.' : <>리뷰를 게시하려면 학교 이메일을 인증해 주세요.{' '}
+              {!member?.writing_enabled ? <Link to="/account/password">비밀번호 변경하기 →</Link>
+                : dirty && !editing ? <button type="button" className="text-btn" disabled={busy || uploading}
+                  onClick={() => void saveDraft(profilePath)}>초안 저장 후 인증하기 →</button>
+                : <Link to={profilePath}>학교 이메일 인증하기 →</Link>}</>}</p>}
           <div className="form-actions">
             <Link className="btn outline" to={`/menus/${m.id}`} onClick={(event) => {
               if (busy || uploading || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()

@@ -54,7 +54,7 @@ export default function AccountLogin({ signingUp = false }: { signingUp?: boolea
           <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
             {signingUp && <div className="field">
               <label htmlFor="signup-nickname">공개 닉네임</label>
-              <input id="signup-nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} maxLength={80} required />
+              <input id="signup-nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} maxLength={40} required />
             </div>}
             <div className="field">
               <label htmlFor="account-email">이메일</label>
@@ -65,7 +65,7 @@ export default function AccountLogin({ signingUp = false }: { signingUp?: boolea
               <input id="account-password" type="password" autoComplete={signingUp ? 'new-password' : 'current-password'}
                 value={password} onChange={(event) => setPassword(event.target.value)} minLength={signingUp ? 8 : undefined} required />
             </div>
-            {signingUp && <p>리뷰를 작성하려면 학교 이메일을 사용해 주세요.</p>}
+            {signingUp && <p>가입 후 학교 이메일을 인증하면 리뷰를 작성할 수 있어요.</p>}
             {error && <p role="alert">{error}</p>}
             <button className="btn wide" disabled={busy || (signingUp && !nickname.trim())}>{busy ? '처리 중…' : title}</button>
           </form>

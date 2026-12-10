@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { privateProfileApi, type PrivateDetails, type PrivateProfile, type SchoolChallenge } from '../api/private-profile'
+import { accountRequest, type Member } from '../api/reviews'
 import { Breadcrumbs } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { useAccount } from '../lib/account'
@@ -21,11 +22,53 @@ export default function PrivateProfilePage() {
   return <div className="wrap page">
     <Breadcrumbs items={[{ label: '내 리뷰', to: '/me/reviews' }, { label: '회원 정보' }]} />
     <h1>회원 정보</h1>
+    {member && <NicknameForm key={member.user_id} member={member} />}
     {profile.error ? <ErrorBox error={profile.error} /> : profile.data === null ? <Loading /> : (
       <ProfileForm key={member?.user_id} profile={profile.data} reload={profile.reload}
         suspended={Boolean(member?.writing_suspended)} available={mail.data} availabilityError={mail.error} />
     )}
   </div>
+}
+
+function NicknameForm({ member }: { member: Member }) {
+  const { refresh } = useAccount()
+  const [nickname, setNickname] = useState(member.nickname)
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState<Error | null>(null)
+
+  async function save() {
+    if (busy) return
+    setBusy(true)
+    setStatus('')
+    setError(null)
+    try {
+      const { data } = await accountRequest<{ data: Member }>('/me', 'PATCH', { nickname })
+      setNickname(data.nickname)
+      refresh()
+      setStatus('공개 닉네임을 저장했어요.')
+    } catch (error) {
+      setError(error as Error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="auth-form">
+    <form onSubmit={(event) => { event.preventDefault(); void save() }}>
+      <div className="field">
+        <label htmlFor="public-nickname">공개 닉네임</label>
+        <input id="public-nickname" value={nickname} onChange={(event) => setNickname(event.target.value)}
+          maxLength={40} autoComplete="nickname" required readOnly={!member.writing_enabled} disabled={busy} />
+      </div>
+      {member.writing_enabled && <button className="btn outline" disabled={busy || !nickname.trim() || nickname.trim() === member.nickname}>
+        닉네임 저장하기
+      </button>}
+      {!member.writing_enabled && !member.writing_suspended && <Link to="/account/password">비밀번호 변경하기 →</Link>}
+    </form>
+    {error && <ErrorBox error={error} />}
+    {status && <p role="status">{status}</p>}
+  </section>
 }
 
 function ProfileForm({ profile, reload, suspended, available, availabilityError }: {

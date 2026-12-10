@@ -75,6 +75,13 @@ export function createReviews(db: Supabase) {
   const get = (reviewId: number, token: string | undefined) => signed('hanip_my_review', { p_review_id: reviewId }, token)
   return {
     me: (token: string | undefined) => db.rpc<object>('hanip_me', {}, token),
+    changeNickname(input: Record<string, unknown>, token: string | undefined) {
+      const { nickname } = input
+      if (Object.keys(input).length !== 1 || typeof nickname !== 'string' || !nickname.trim() || [...nickname.trim()].length > 40) {
+        throw new ApiError(422, 'INVALID_INPUT', '닉네임을 1~40자로 입력해 주세요.')
+      }
+      return db.rpc<object>('hanip_change_nickname', { p_nickname: nickname.trim() }, token)
+    },
     async list(menuId: number | null, params: URLSearchParams, token?: string) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위가 올바르지 않아요.')
