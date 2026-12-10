@@ -41,7 +41,9 @@ export function createSupabase(projectUrl: string, publishableKey: string) {
       const message = error?.message
       const known = message && Object.hasOwn(reviewErrors, message) ? reviewErrors[message] : null
       if (known && message) throw new ApiError(known[0], message, known[1])
-      if (response.status === 401 && token) throw new ApiError(401, 'AUTH_REQUIRED', reviewErrors.AUTH_REQUIRED[1])
+      if (token && (response.status === 401 || (path === '/auth/v1/user' && [400, 403].includes(response.status)))) {
+        throw new ApiError(401, 'AUTH_REQUIRED', reviewErrors.AUTH_REQUIRED[1])
+      }
       if (error?.code === '23505') throw new ApiError(409, 'ALREADY_EXISTS', '이미 등록된 항목이에요.')
       if (['23514', '23502', '22P02', '22007'].includes(error?.code ?? '')) {
         throw new ApiError(422, 'INVALID_INPUT', reviewErrors.INVALID_INPUT[1])

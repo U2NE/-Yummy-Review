@@ -8,6 +8,7 @@ Node.js 24 이상이 필요합니다. 각 예시 설정을 같은 폴더의 `.en
 
 - `backend/.env.example`에 대응하는 설정에는 기존 Supabase 프로젝트 URL과 **publishable key**를 넣습니다.
 - `frontend/.env.example`은 개발 서버에서 프론트 요청을 `127.0.0.1:8787`의 API로 전달합니다.
+- 기존 Supabase 계정 로그인은 프론트에 `VITE_SUPABASE_URL`과 `VITE_SUPABASE_PUBLISHABLE_KEY`를 넣으면 사용할 수 있습니다.
 
 별도 터미널에서 실행합니다.
 

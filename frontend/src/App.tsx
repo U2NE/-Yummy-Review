@@ -12,7 +12,7 @@ import Owner from './pages/Owner'
 import Admin from './pages/Admin'
 import { isLive } from './api'
 import { ErrorBox } from './components/feedback'
-import { hasLiveReviews } from './api/reviews'
+import { hasLiveAuth, hasLiveReviews } from './api/reviews'
 import { AccountProvider, RequireMember } from './lib/account'
 import AccountLogin from './pages/AccountLogin'
 import AccountPassword from './pages/AccountPassword'
@@ -33,10 +33,10 @@ export default function App() {
             <Route path="restaurants/:id" element={<RestaurantPage />} />
             <Route path="menus/:id" element={<MenuPage />} />
             <Route path="compare/:menuId" element={<Compare />} />
-            <Route path="login" element={hasLiveReviews ? <AccountLogin /> : isLive ? unavailable : <Login />} />
-            <Route path="signup" element={hasLiveReviews ? <AccountLogin signingUp /> : unavailable} />
-            <Route path="reset-password" element={hasLiveReviews ? <AccountPassword /> : unavailable} />
-            <Route path="account/password" element={hasLiveReviews ? <AccountPassword update /> : unavailable} />
+            <Route path="login" element={hasLiveAuth ? <AccountLogin /> : isLive ? unavailable : <Login />} />
+            <Route path="signup" element={hasLiveAuth ? <AccountLogin signingUp /> : unavailable} />
+            <Route path="reset-password" element={hasLiveAuth ? <AccountPassword /> : unavailable} />
+            <Route path="account/password" element={hasLiveAuth ? <AccountPassword update /> : unavailable} />
             <Route path="write" element={write} />
             <Route path="write/:menuId" element={write} />
             <Route path="reviews/:reviewId/edit" element={write} />

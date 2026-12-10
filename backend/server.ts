@@ -4,6 +4,7 @@ import { createCatalog, readId } from './catalog.ts'
 import { ApiError, createSupabase } from './supabase.ts'
 import { accessToken, createReviews, readJson } from './reviews.ts'
 import { createManagement } from './management.ts'
+import { existingAccount } from './account.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -30,13 +31,17 @@ const server = createServer(async (request, response) => {
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
+    if (method === 'GET' && resource === 'me' && !id) {
+      const token = accessToken(request)
+      const [member, access] = await Promise.all([
+        reviews ? reviews.me(token) : existingAccount(db, token),
+        management?.access(token),
+      ])
+      return send(response, 200, { data: { ...member, ...access } })
+    }
     if (reviews) {
       if (method === 'GET' && resource === 'me') {
         const token = accessToken(request)
-        if (!id) {
-          const [member, access] = await Promise.all([reviews.me(token), management?.access(token)])
-          return send(response, 200, { data: { ...member, ...access } })
-        }
         if (id === 'reviews' && !child) return send(response, 200, await reviews.list(null, url.searchParams, token))
         if (id === 'reviews' && child) return send(response, 200, { data: await reviews.get(readId(child), token) })
       }

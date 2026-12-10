@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Logo } from './Logo'
 import { useSession } from '../lib/session'
 import { isLive } from '../api'
-import { auth, hasLiveReviews } from '../api/reviews'
+import { auth, hasLiveAuth, hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { useToast } from './feedback'
 import { hasLiveManagement } from '../api/management'
@@ -55,7 +55,7 @@ export function Layout() {
             {(!isLive || hasLiveReviews) && <Link className="btn small ink" to="/write">
               리뷰 쓰기 ↗
             </Link>}
-            {hasLiveReviews && (signedIn ? (
+            {hasLiveAuth && (signedIn ? (
               <button type="button" className="text-btn" onClick={async () => {
                 const result = await auth?.auth.signOut({ scope: 'local' })
                 if (result?.error) toast('로그아웃하지 못했어요. 다시 시도해 주세요.')

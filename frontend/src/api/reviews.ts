@@ -10,10 +10,11 @@ const {
   VITE_SUPABASE_PUBLISHABLE_KEY: key,
 } = import.meta.env
 
-export const auth = enabled === 'true' && base && url && key
+export const auth = base && url && key
   ? createClient(url, key, { auth: { storageKey: 'hanip-auth-v1' } })
   : null
-export const hasLiveReviews = Boolean(auth)
+export const hasLiveAuth = Boolean(auth)
+export const hasLiveReviews = hasLiveAuth && enabled === 'true'
 
 export interface Member {
   user_id: string
