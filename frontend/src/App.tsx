@@ -28,6 +28,7 @@ import NewRestaurantReview from './pages/RestaurantReviewForm'
 import { AdminRestaurantRequests, MyRestaurantRequests, NewRestaurantRequest } from './pages/RestaurantRequests'
 import { AdminCorrections, MyCorrections } from './pages/LiveCorrections'
 import { AdminMenuContributions, MenuContribution } from './pages/MenuContribution'
+import { AdminOwnerRequests, MyOwnerRequests, NewOwnerRequest } from './pages/OwnerRequests'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -42,6 +43,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="search" element={<Home />} />
             <Route path="restaurants/:id" element={<RestaurantPage />} />
+            <Route path="restaurants/:id/ownership-request" element={hasLiveManagement ? <RequireMember><NewOwnerRequest /></RequireMember> : unavailable} />
             <Route path="menus/:id" element={<MenuPage />} />
             <Route path="compare/:menuId" element={<Compare />} />
             <Route path="login" element={hasLiveAuth ? <AccountLogin /> : isLive ? unavailable : <Login />} />
@@ -58,6 +60,7 @@ export default function App() {
             <Route path="me/corrections" element={hasLiveReviewMedia ? <RequireMember><MyCorrections /></RequireMember> : unavailable} />
             <Route path="restaurant-requests/new" element={hasLiveReviews ? <RequireMember school><NewRestaurantRequest /></RequireMember> : unavailable} />
             <Route path="me/restaurant-requests" element={hasLiveReviews ? <RequireMember><MyRestaurantRequests /></RequireMember> : unavailable} />
+            <Route path="me/owner-requests" element={hasLiveManagement ? <RequireMember><MyOwnerRequests /></RequireMember> : unavailable} />
             <Route path="me/reports" element={hasLiveModeration ? <RequireMember><MyReports /></RequireMember> : unavailable} />
             <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />
@@ -66,6 +69,7 @@ export default function App() {
             <Route path="admin/categories/locations" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="locations" /></RequireMember> : unavailable} />
             <Route path="admin/categories/foods" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="foods" /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
+            <Route path="admin/owner-requests" element={hasLiveManagement ? <RequireMember><AdminOwnerRequests /></RequireMember> : unavailable} />
             <Route path="admin/corrections" element={hasLiveManagement && hasLiveReviewMedia ? <RequireMember><AdminCorrections /></RequireMember> : unavailable} />
             <Route path="admin/menu-contributions" element={hasLiveReviewMedia ? <RequireMember><AdminMenuContributions /></RequireMember> : unavailable} />
             <Route path="*" element={<Home />} />

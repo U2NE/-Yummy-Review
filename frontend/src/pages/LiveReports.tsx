@@ -75,6 +75,7 @@ function ReportQueue() {
         <Link className="inline-link" to="/admin/categories/locations">위치 분류 관리 →</Link>
         <Link className="inline-link" to="/admin/categories/foods">음식 분류 관리 →</Link>
         <Link className="inline-link" to="/owner?tab=managers">가게 사장 계정 연결 →</Link>
+        <Link className="inline-link" to="/admin/owner-requests">사장 연결 신청 검토 →</Link>
         {hasLiveReviewMedia && <Link className="inline-link" to="/admin/corrections">정정 제보 검토 →</Link>}
       </div>}
       <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>

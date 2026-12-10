@@ -52,6 +52,9 @@ const reviewErrors: Record<string, [number, string]> = {
   ACCOUNT_NOT_FOUND: [404, '일치하는 계정을 찾을 수 없어요.'],
   OWNER_PHONE_VERIFICATION_REQUIRED: [422, '가게 대표 전화로 사장임을 확인해 주세요.'],
   ALREADY_RESTAURANT_OWNER: [409, '이미 이 가게의 사장 계정으로 연결되어 있어요.'],
+  OWNER_REQUEST_EXISTS: [409, '이 가게의 사장 연결 신청이 이미 검토 중이에요.'],
+  OWNER_REQUEST_RATE_LIMIT: [429, '연결 신청을 많이 보냈어요. 다음 날 다시 시도해 주세요.'],
+  RESTAURANT_CLOSED: [409, '폐업 가게는 아직 사장 계정을 연결할 수 없어요.'],
   ALREADY_PROCESSED: [409, '이미 처리된 신고예요.'],
   REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],
 }

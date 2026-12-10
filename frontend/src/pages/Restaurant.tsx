@@ -10,6 +10,7 @@ import { CorrectionDialog, LiveCorrectionDialog } from '../components/Correction
 import type { Restaurant, RestaurantHours } from '../types'
 import { hasLiveReviewMedia, hasLiveReviews } from '../api/reviews'
 import { hasLiveModeration } from '../api/moderation'
+import { hasLiveManagement } from '../api/management'
 import { useAccount } from '../lib/account'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -252,6 +253,8 @@ export default function RestaurantPage() {
             {(!isLive || hasLiveReviewMedia) && <button className="inline-link" onClick={() => setCorrection(true)}>
               정보가 달라요 · 정정 제보 →
             </button>}
+            {hasLiveManagement && r.status === 'open' && !member?.owner_restaurant_ids?.includes(r.id) &&
+              <p><Link className="inline-link" to={`/restaurants/${r.id}/ownership-request`}>이 가게의 사장 계정 연결 신청 →</Link></p>}
           </div>
         </aside>
       </div>
