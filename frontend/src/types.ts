@@ -61,6 +61,9 @@ export interface Restaurant {
   hours: RestaurantHours[]
   overrides: DayOverride[]
   images: string[]
+  catalogSourceUrl?: string
+  photoSourceUrl?: string
+  photoCaption?: string
 }
 
 /** menu_types (비교용 대표 이름) */

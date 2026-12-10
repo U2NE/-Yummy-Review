@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
-import { Breadcrumbs } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog } from '../components/CorrectionDialog'
@@ -56,11 +56,14 @@ export default function RestaurantPage() {
   return (
     <div className="wrap page">
       <Breadcrumbs items={[{ label: r.name }]} />
-      {r.images.length > 0 && <div className="restaurant-banner">
+      {r.images.length > 0 && <div className="restaurant-banner" data-single={r.images.length === 1 ? '' : undefined}>
         {r.images.map((src, i) => (
-          <img key={i} src={src} alt={`${r.name} 사진 ${i + 1}`} />
+          <img key={i} src={src} alt={i === 0 && r.photoCaption ? r.photoCaption : `${r.name} 사진 ${i + 1}`} />
         ))}
       </div>}
+      {r.photoCaption && r.photoSourceUrl && (
+        <a className="inline-link" href={r.photoSourceUrl} target="_blank" rel="noreferrer">{r.photoCaption}</a>
+      )}
       <div className="restaurant-intro">
         <div>
           <div className="tagrow">
@@ -81,6 +84,7 @@ export default function RestaurantPage() {
           <p>
             {r.tagline}　⌖ {r.address}
           </p>
+          {r.catalogSourceUrl && <a className="inline-link" href={r.catalogSourceUrl} target="_blank" rel="noreferrer">가게 정보 출처 ↗</a>}
         </div>
         <div className="restaurant-rating">
           <div>
@@ -111,14 +115,16 @@ export default function RestaurantPage() {
             <>
               <div className="mini-head">
                 <h2>이 가게의 메뉴</h2>
-                <small>메뉴를 눌러 자세한 리뷰를 확인하세요</small>
+                {!!menus.data?.length && <small>메뉴를 눌러 자세한 리뷰를 확인하세요</small>}
               </div>
+              {menus.error && <ErrorBox error={menus.error} />}
+              {menus.data?.length === 0 && <p className="muted">등록된 메뉴 정보가 없어요.</p>}
               {menus.data?.map(({ menu: m, rating: mr }) => {
                 const soldOut = m.soldOutDates.includes(todayStr)
                 const ended = m.saleStatus === 'discontinued'
                 return (
                   <div className="menu-row" key={m.id}>
-                    <img src={m.image} alt={m.name} />
+                    <CatalogPhoto src={m.image} alt={m.name} />
                     <div className="row-info">
                       <h3>
                         {m.name} {soldOut && <span className="tag red">오늘 품절</span>}
@@ -138,7 +144,7 @@ export default function RestaurantPage() {
                   </div>
                 )
               })}
-              <div className="notice">‘오늘 품절’은 오늘만 적용돼요. 판매가 종료된 메뉴와 구분합니다.</div>
+              {!!menus.data?.length && <div className="notice">‘오늘 품절’은 오늘만 적용돼요. 판매가 종료된 메뉴와 구분합니다.</div>}
             </>
           )}
 

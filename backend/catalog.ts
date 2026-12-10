@@ -16,6 +16,11 @@ interface RestaurantRow {
   address: string | null
   region: string | null
   description: string | null
+  hanip_catalog_source_url: string | null
+  hanip_cuisine_category: string | null
+  hanip_photo_url: string | null
+  hanip_photo_source_url: string | null
+  hanip_photo_caption: string | null
 }
 
 interface MenuRow {
@@ -31,6 +36,10 @@ interface MenuRow {
 }
 
 const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,active,updated_at'
+const restaurantFields = [
+  'id', 'name', 'address', 'region', 'description', 'hanip_catalog_source_url',
+  'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption',
+].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
 export function publicId(value: number): number {
@@ -58,7 +67,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
   let cached: { until: number; data: ReturnType<typeof load> } | undefined
   async function load() {
     const [restaurants, menus] = await Promise.all([
-      db.all<RestaurantRow>('restaurants', { select: 'id,name,address,region,description', order: 'id.asc' }),
+      db.all<RestaurantRow>('restaurants', { select: restaurantFields, order: 'id.asc' }),
       db.all<MenuRow>('menus', {
         select: menuFields,
         active: 'eq.true', order: 'id.asc',
@@ -67,7 +76,10 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     const locations = [...new Set(restaurants.map((row) => row.region).filter((region): region is string => Boolean(region?.trim())))]
       .sort((a, b) => a.localeCompare(b, 'ko')).map((name, index) => ({ id: index + 1, name }))
     const locationIds = new Map(locations.map(({ id, name }) => [name, id]))
-    const foods = [...new Set(menus.map((menu) => menu.cuisine_category))]
+    const foods = [...new Set([
+      ...menus.map((menu) => menu.cuisine_category),
+      ...restaurants.map((restaurant) => restaurant.hanip_cuisine_category).filter((code) => code != null),
+    ])]
       .map((key) => cuisines.get(key)).filter((entry) => entry != null).sort((a, b) => a.id - b.id)
     const restaurantCategories = new Map<number, Set<number>>()
     for (const menu of menus) {
@@ -77,11 +89,22 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       categories.add(id)
       restaurantCategories.set(menu.restaurant_id, categories)
     }
+    for (const row of restaurants) {
+      const category = row.hanip_cuisine_category && cuisines.get(row.hanip_cuisine_category)
+      if (!category) continue
+      const categories = restaurantCategories.get(row.id) ?? new Set<number>()
+      categories.add(category.id)
+      restaurantCategories.set(row.id, categories)
+    }
     const restaurantById = new Map(restaurants.map((row): [number, Restaurant] => [row.id, {
       id: publicId(row.id), name: row.name, address: row.address ?? '', tagline: row.description ?? undefined,
       locationCategoryId: row.region ? locationIds.get(row.region) ?? null : null,
       categoryIds: [...(restaurantCategories.get(row.id) ?? [])],
-      walkMinutes: null, tags: [], status: 'open', infoVerifiedAt: null, hours: [], overrides: [], images: [],
+      walkMinutes: null, tags: [], status: 'open', infoVerifiedAt: null, hours: [], overrides: [],
+      images: row.hanip_photo_url ? [row.hanip_photo_url] : [],
+      catalogSourceUrl: row.hanip_catalog_source_url ?? undefined,
+      photoSourceUrl: row.hanip_photo_source_url ?? undefined,
+      photoCaption: row.hanip_photo_caption ?? undefined,
     }]))
     return { locations, foods, menus, restaurantById }
   }

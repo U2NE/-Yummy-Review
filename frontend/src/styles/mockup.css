@@ -7,6 +7,7 @@
 
 .brand .claude-logo{width:100px;height:34px;display:block;flex-shrink:0}.foot .brand .claude-logo{width:80px;height:28px}@media(max-width:600px){.brand .claude-logo{width:88px;height:30px}}
 .header{position:relative;z-index:10;isolation:isolate}
+.restaurant-banner[data-single]{grid-template-columns:minmax(0,1fr)}
 
 /* Shared Hanip palette. The home keeps its cream hero and dark menu collection. */
 :root{--hanip-ink:#19221c;--hanip-surface:#232b25;--hanip-deep:#141b16;--hanip-orange:#ff5948;--hanip-paper:#f8f6f0;--hanip-text:#f4f2e9;--hanip-muted:#b7b9ac;--hanip-border:#424a40}
@@ -105,3 +106,8 @@ body[data-screen]:not([data-screen=home]) .tag.red{color:#ffad8f}
 body[data-screen]:not([data-screen=home]) .detail-copy .store-link{color:#ffb092}
 body[data-screen]:not([data-screen=home]) .compare-table .table-label b{color:#f4f2e9!important}
 body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label,.report-select small){color:#c1c6b4}
+
+.photo-placeholder{display:grid;place-items:center;width:100%;height:100%;background:#eae7dc;color:#605d51;font-size:12px;font-weight:700}
+.menu-row>.photo-placeholder{flex:none;width:96px;height:81px;border-radius:11px;font-size:10px}
+@media(min-width:1000px){.menu-row>.photo-placeholder{width:108px;height:87px}}
+@media(max-width:600px){.menu-row>.photo-placeholder{width:70px;height:70px}}

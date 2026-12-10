@@ -6,7 +6,7 @@ import { useAccount } from '../lib/account'
 import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
-import { Breadcrumbs } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog } from '../components/CorrectionDialog'
@@ -41,7 +41,7 @@ export default function MenuPage() {
       <Breadcrumbs items={[{ label: r.name, to: `/restaurants/${r.id}` }, { label: m.name }]} />
       <div className="menu-hero">
         <div className="detail-photo">
-          <img src={m.image} alt={m.name} />
+          <CatalogPhoto src={m.image} alt={m.name} />
           <div className="tagrow">
             {m.recommended && <span className="tag coral">학생 추천</span>}
             {soldOut && <span className="tag red">오늘 품절</span>}
@@ -61,7 +61,9 @@ export default function MenuPage() {
             메뉴 하나하나, 학생들의 솔직한 평가를 모았어요.
           </p>
           <span className="price">{money(m.priceKrw)}</span>
-          <p className="muted">현재 가격 · 확인일 {dotDate(m.priceVerifiedAt)}</p>
+          <p className="muted">{r.catalogSourceUrl && !m.priceVerifiedAt
+            ? '공개 메뉴 기준 · 매장 가격과 다를 수 있어요.'
+            : `현재 가격 · 확인일 ${dotDate(m.priceVerifiedAt)}`}</p>
           <div className="score-banner">
             <span className="score">{rating.average != null ? score1(rating.average) : '–'}</span>
             <div>

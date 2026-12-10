@@ -42,12 +42,17 @@ export function RatingText({ rating }: { rating: RatingSummary }) {
   )
 }
 
+export function CatalogPhoto({ src, alt }: { src?: string; alt: string }) {
+  if (!src || src === '/favicon.svg') return <span className="photo-placeholder">사진 미등록</span>
+  return <img src={src} alt={alt} loading="lazy" />
+}
+
 export function MenuCard({ item }: { item: MenuListItem }) {
   const { menu, restaurant, rating, categoryName } = item
   return (
     <Link className="menu-card" to={`/menus/${menu.id}`}>
       <div className="cover">
-        <img src={menu.image} alt={menu.name} />
+        <CatalogPhoto src={menu.image} alt={menu.name} />
         <div className="cover-tags">
           {menu.recommended && <span className="tag coral">추천 메뉴</span>}
           {menu.unverified && <span className="tag yellow">확인 전</span>}
@@ -76,10 +81,11 @@ export function MenuCard({ item }: { item: MenuListItem }) {
 
 export function RestaurantCard({ item }: { item: RestaurantResult }) {
   const { restaurant, menuPhoto, locationName, categoryNames } = item
+  const cover = restaurant.images[0]
   return (
     <Link className="menu-card" to={`/restaurants/${restaurant.id}`}>
       <div className="cover">
-        <img src={menuPhoto ?? '/favicon.svg'} alt={menuPhoto ? `${restaurant.name} 메뉴 사진` : ''} />
+        <CatalogPhoto src={cover ?? menuPhoto} alt={cover ? restaurant.photoCaption ?? `${restaurant.name} 사진` : `${restaurant.name} 메뉴 사진`} />
         <div className="cover-tags">{categoryNames.map((name) => <span key={name} className="tag">{name}</span>)}</div>
       </div>
       <div className="card-body">
