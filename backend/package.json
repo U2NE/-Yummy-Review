@@ -8,5 +8,8 @@
   "scripts": {
     "dev": "node --watch --env-file=.env.local server.ts",
     "start": "node server.ts"
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
   }
 }

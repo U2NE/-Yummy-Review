@@ -10,6 +10,9 @@ export class ApiError extends Error {
 }
 
 const PAGE_SIZE = 100
+export const reviewPhotoBucket = 'hanip-reviewed-photos'
+export const validMediaId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
 const reviewErrors: Record<string, [number, string]> = {
   AUTH_REQUIRED: [401, '로그인해 주세요.'],
   PASSWORD_CHANGE_REQUIRED: [403, '기존 계정의 비밀번호를 변경한 뒤 다시 시도해 주세요.'],
@@ -29,6 +32,11 @@ const reviewErrors: Record<string, [number, string]> = {
   REPORT_OWN_REVIEW: [403, '내 리뷰는 신고할 수 없어요.'],
   REPORT_OWN_REPLY: [403, '내 답글은 신고할 수 없어요.'],
   REPLY_UNDER_MODERATION: [409, '운영팀에서 조치한 답글은 수정할 수 없어요.'],
+  MEDIA_RIGHTS_REQUIRED: [422, '사진을 올릴 권한이 있는지 확인해 주세요.'],
+  MEDIA_RATE_LIMIT: [429, '업로드가 많아요. 잠시 뒤 다시 시도해 주세요.'],
+  MEDIA_NOT_READY: [409, '사진 업로드가 완료되지 않았어요.'],
+  MEDIA_NOT_ATTACHABLE: [403, '리뷰에 첨부할 수 없는 사진이에요.'],
+  INVALID_REVIEW_PHOTOS: [422, '사진을 중복 없이 5장까지 첨부해 주세요.'],
   DUPLICATE_REPORT: [409, '이미 신고한 내용이에요.'],
   DUPLICATE_REPLY: [409, '이미 답글이 등록됐어요. 기존 답글을 수정해 주세요.'],
   ADMIN_REQUIRED: [403, '서비스 관리자 권한이 필요해요.'],
@@ -39,17 +47,17 @@ const reviewErrors: Record<string, [number, string]> = {
   REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],
 }
 
-export function createSupabase(projectUrl: string, publishableKey: string) {
+export function createSupabase(projectUrl: string, apiKey: string, defaultToken?: string) {
   const project = new URL(projectUrl)
   if ((project.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(project.hostname))
     || project.pathname !== '/' || project.username || project.password || project.search || project.hash) {
     throw new Error('SUPABASE_URL must be the Supabase project origin.')
   }
 
-  async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+  async function request<T>(path: string, options: RequestInit = {}, token = defaultToken): Promise<T> {
     const headers = new Headers(options.headers)
-    headers.set('apikey', publishableKey)
-    if (options.body) headers.set('content-type', 'application/json')
+    headers.set('apikey', apiKey)
+    if (options.body && !headers.has('content-type')) headers.set('content-type', 'application/json')
     if (token) headers.set('authorization', `Bearer ${token}`)
     const response = await fetch(new URL(path, project), { ...options, headers, signal: AbortSignal.timeout(8_000) })
       .catch(() => { throw new ApiError(502, 'SUPABASE_UNAVAILABLE', 'Supabase에 연결하지 못했어요.') })
@@ -109,7 +117,23 @@ export function createSupabase(projectUrl: string, publishableKey: string) {
     return images
   }
 
-  return { all, table, rpc, request, signedImages }
+  async function signReviewPhotos(ids: string[], token?: string) {
+    const photoUrls = new Map<string, string>()
+    for (let offset = 0; offset < ids.length; offset += PAGE_SIZE) {
+      const paths = ids.slice(offset, offset + PAGE_SIZE).filter(validMediaId).map((id) => `${id}.webp`)
+      if (!paths.length) continue
+      const result = await request<Array<{ path: string; signedURL?: string }>>(`/storage/v1/object/sign/${reviewPhotoBucket}`, {
+        method: 'POST', body: JSON.stringify({ paths, expiresIn: 120 }),
+      }, token)
+      for (const { path, signedURL } of result) {
+        if (signedURL?.startsWith(`/object/sign/${reviewPhotoBucket}/`)
+          && paths.includes(path)) photoUrls.set(path.slice(0, -5), new URL(`/storage/v1${signedURL}`, project).href)
+      }
+    }
+    return photoUrls
+  }
+
+  return { all, table, rpc, request, signedImages, signReviewPhotos }
 }
 
 export type Supabase = ReturnType<typeof createSupabase>

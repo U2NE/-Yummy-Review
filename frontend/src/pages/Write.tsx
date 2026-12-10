@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { hasLiveReviews, reviewsApi, type ReviewDraft } from '../api/reviews'
+import { hasLiveReviewMedia, hasLiveReviews, reviewsApi, type ReviewDraft } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { Breadcrumbs, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
-import type { MenuDetail, MenuReview } from '../types'
+import { ReviewPhotoInput } from '../components/ReviewPhotoInput'
+import type { MenuDetail, MenuReview, ReviewPhoto } from '../types'
 import { RestaurantReviewForm } from './RestaurantReviewForm'
 
 const caption = (v: number) => (v >= 4 ? '맛있는 한 끼였어요' : v >= 3 ? '괜찮은 한 끼였어요' : '조금 아쉬웠어요')
@@ -129,6 +130,8 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
     portion: prev?.portionScore ?? initial?.portion_score ?? undefined,
   })
   const [comment, setComment] = useState(prev?.comment ?? initial?.comment ?? '')
+  const [photos, setPhotos] = useState<ReviewPhoto[]>(prev?.photoAssets ?? initialDraft?.photo_assets ?? [])
+  const [uploading, setUploading] = useState(false)
   const [sponsored, setSponsored] = useState(prev?.sponsored ?? initial?.sponsored ?? false)
   const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
@@ -146,11 +149,12 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
     overallScore: score, tasteScore: aspects.taste, valueScore: aspects.value, portionScore: aspects.portion,
     comment: comment.trim() || undefined, sponsored,
   }
+  const photoIds = hasLiveReviewMedia ? photos.map(({ id }) => id) : undefined
   const saveDraft = async () => {
-    if (busy) return
+    if (busy || uploading) return
     setBusy(true)
     try {
-      setDraft(await reviewsApi.saveDraft(m.id, payload, draft))
+      setDraft(await reviewsApi.saveDraft(m.id, payload, draft, photoIds))
       setDirty(false)
       toast('리뷰를 임시 저장했어요.')
     } catch (error) {
@@ -161,16 +165,16 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
   }
 
   const submit = async () => {
-    if (busy || score === null || !publishedAllowed) return
+    if (busy || uploading || score === null || !publishedAllowed) return
     const body = { ...payload, overallScore: score }
     setBusy(true)
     try {
       if (editing) {
-        if (hasLiveReviews) await reviewsApi.update(editing.review, body)
+        if (hasLiveReviews) await reviewsApi.update(editing.review, body, photoIds)
         else await api.updateMenuReview(editing.review.id, editing.password ?? '', body)
         toast('리뷰를 수정했어요.')
       } else {
-        if (hasLiveReviews) await reviewsApi.create(m.id, body, draft)
+        if (hasLiveReviews) await reviewsApi.create(m.id, body, draft, photoIds)
         else await api.createMenuReview({ ...body, menuId: m.id, nickname, password })
         toast('리뷰를 등록했어요. 고마워요!')
       }
@@ -281,19 +285,8 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
             <textarea id="review-text" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="어떤 맛이었나요? 양이나 가격은 어땠는지도 궁금해요." />
           </div>
 
-          {!hasLiveReviews && <div className="field">
-            <label>
-              사진 남기기 <small>선택 · 최대 5장</small>
-            </label>
-            {/* TODO: 업로드 API(media_assets)가 정해지면 연결 */}
-            <button className="upload-box" type="button" onClick={() => toast('사진 업로드는 백엔드 연결 후 지원돼요.')}>
-              <span className="upload-icon">＋</span>
-              <div>
-                <b>맛있는 순간을 함께 보여주세요</b>
-                <p>직접 찍었거나 사용 권리가 있는 사진을 올려주세요.</p>
-              </div>
-            </button>
-          </div>}
+          {hasLiveReviewMedia && <ReviewPhotoInput photos={photos} uploading={uploading} onUploading={setUploading}
+            onChange={(value) => { setPhotos(value); setDirty(true) }} />}
 
           <label className="checkline">
             <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />이 메뉴 또는 서비스를 무상 제공받았어요. <span className="tag gray">광고·협찬 표시</span>
@@ -303,12 +296,12 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
           {!publishedAllowed && <p className="notice">학교 이메일로 가입하고 인증하면 리뷰를 게시할 수 있어요. 작성 중인 내용은 임시 저장할 수 있어요.</p>}
           <div className="form-actions">
             <Link className="btn outline" to={`/menus/${m.id}`} onClick={(event) => {
-              if (busy || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()
+              if (busy || uploading || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()
             }}>
               취소
             </Link>
-            {hasLiveReviews && !editing && <button type="button" className="btn outline" disabled={busy} onClick={() => void saveDraft()}>임시 저장</button>}
-            <button className="btn" disabled={busy || !publishedAllowed || score === null || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
+            {hasLiveReviews && !editing && <button type="button" className="btn outline" disabled={busy || uploading} onClick={() => void saveDraft()}>임시 저장</button>}
+            <button className="btn" disabled={busy || uploading || !publishedAllowed || score === null || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
               {editing ? '수정 저장하기 ↗' : '리뷰 등록하기 ↗'}
             </button>
           </div>

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Id, MenuReview, RestaurantReview, Review } from '../types'
+import type { Id, MenuReview, RestaurantReview, Review, ReviewPhoto } from '../types'
 import type { MenuReviewInput } from './types'
 import { request, RequestError } from './request'
 
@@ -15,6 +15,7 @@ export const auth = base && url && key
   : null
 export const hasLiveAuth = Boolean(auth)
 export const hasLiveReviews = hasLiveAuth && enabled === 'true'
+export const hasLiveReviewMedia = hasLiveReviews && import.meta.env.VITE_HANIP_REVIEW_MEDIA_ENABLED === 'true'
 
 export interface Member {
   user_id: string
@@ -49,6 +50,7 @@ export interface ReviewRow {
   restorable_until: string | null
   moderation_status?: MenuReview['moderationStatus']
   decision_reason?: string | null
+  photo_assets?: ReviewPhoto[]
 }
 
 interface ReviewPage {
@@ -63,6 +65,7 @@ export interface ReviewDraft {
   menu_name: string
   restaurant_name: string
   updated_at: string
+  photo_assets?: ReviewPhoto[]
   payload: {
     overall_score: number | null
     taste_score: number | null
@@ -81,7 +84,8 @@ export function fromRow(row: ReviewRow): Review {
   }
   const shared: Omit<MenuReview, 'menuId' | 'reviewType' | 'priceAtWrite'> = {
     id, author: { nickname: row.nickname }, overallScore: row.overall_score,
-    comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored,
+    comment: row.comment ?? undefined, photos: row.photo_assets?.map(({ url }) => url).filter(Boolean) ?? [],
+    photoAssets: row.photo_assets, sponsored: row.sponsored,
     edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
     restorableUntil: row.restorable_until ?? undefined, moderationStatus: row.moderation_status,
     decisionReason: row.decision_reason ?? undefined,
@@ -148,14 +152,21 @@ export const reviewsApi = {
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
   },
-  async create(id: Id, body: MenuReviewInput, draft?: ReviewDraft | null) {
+  async uploadPhoto(file: File) {
+    const access = await token(true)
+    return (await request<{ data: ReviewPhoto }>(base, '/review-media', {
+      method: 'POST', body: file,
+      headers: { authorization: `Bearer ${access}`, 'content-type': file.type, 'x-hanip-photo-rights': 'confirmed' },
+    })).data
+  },
+  async create(id: Id, body: MenuReviewInput, draft?: ReviewDraft | null, photoIds?: string[]) {
     return fromRow((await call<{ data: ReviewRow }>('/reviews', await token(true), 'POST', {
-      ...input(body), menu_id: String(id), draft_id: draft?.id, expected_draft_updated_at: draft?.updated_at,
+      ...input(body), menu_id: String(id), draft_id: draft?.id, expected_draft_updated_at: draft?.updated_at, photo_ids: photoIds,
     })).data)
   },
-  async update(review: MenuReview, body: MenuReviewInput) {
+  async update(review: MenuReview, body: MenuReviewInput, photoIds?: string[]) {
     return fromRow((await call<{ data: ReviewRow }>(`/reviews/${review.id}`, await token(true), 'PATCH', {
-      ...input(body), expected_updated_at: review.updatedAt,
+      ...input(body), expected_updated_at: review.updatedAt, photo_ids: photoIds,
     })).data)
   },
   async remove(id: Id) {
@@ -165,7 +176,7 @@ export const reviewsApi = {
     await call<{ data: ReviewRow }>(`/reviews/${id}/restore`, await token(true), 'POST')
   },
   async saveRestaurant(restaurantId: Id, input: {
-    overall_score: number; scores: Record<string, number>; comment?: string; sponsored: boolean
+    overall_score: number; scores: Record<string, number>; comment?: string; sponsored: boolean; photo_ids?: string[]
   }, review?: RestaurantReview) {
     const path = review ? `/reviews/${review.id}` : '/reviews'
     await accountRequest(path, review ? 'PATCH' : 'POST', { ...input, review_type: 'restaurant',
@@ -179,11 +190,11 @@ export const reviewsApi = {
     return (await accountRequest<{ data: ReviewDraft[] }>(`/me/drafts?menu_id=${id}&page_size=1`)).data[0] ?? null
   },
   drafts: (page: number) => accountRequest<{ data: ReviewDraft[]; meta: ReviewPage['meta'] }>(`/me/drafts?page=${page}`),
-  async saveDraft(menuId: Id, body: DraftInput, draft: ReviewDraft | null) {
+  async saveDraft(menuId: Id, body: DraftInput, draft: ReviewDraft | null, photoIds?: string[]) {
     const payload = input(body)
     return (await accountRequest<{ data: ReviewDraft }>(draft ? `/me/drafts/${encodeURIComponent(draft.id)}` : '/me/drafts',
-      draft ? 'PATCH' : 'POST', draft ? { payload, expected_updated_at: draft.updated_at }
-        : { payload, menu_id: String(menuId), review_type: 'menu' })).data
+      draft ? 'PATCH' : 'POST', draft ? { payload, expected_updated_at: draft.updated_at, photo_ids: photoIds }
+        : { payload, menu_id: String(menuId), review_type: 'menu', photo_ids: photoIds })).data
   },
   removeDraft: (id: string) => accountRequest<void>(`/me/drafts/${encodeURIComponent(id)}`, 'DELETE'),
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { reviewsApi } from '../api/reviews'
+import { hasLiveReviewMedia, reviewsApi } from '../api/reviews'
 import { Breadcrumbs } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
+import { ReviewPhotoInput } from '../components/ReviewPhotoInput'
 import { useAsync } from '../lib/useAsync'
-import type { Restaurant, RestaurantReview } from '../types'
+import type { Restaurant, RestaurantReview, ReviewPhoto } from '../types'
 
 const aspects = [
   ['cleanliness_score', '청결', 'cleanlinessScore'], ['service_score', '서비스', 'serviceScore'],
@@ -26,6 +27,8 @@ export function RestaurantReviewForm({ restaurant, review }: { restaurant: Resta
   const [scores, setScores] = useState<Record<string, number>>(() =>
     Object.fromEntries(aspects.flatMap(([key, , field]) => review?.[field] === undefined ? [] : [[key, review[field]]])))
   const [comment, setComment] = useState(review?.comment ?? '')
+  const [photos, setPhotos] = useState<ReviewPhoto[]>(review?.photoAssets ?? [])
+  const [uploading, setUploading] = useState(false)
   const [sponsored, setSponsored] = useState(review?.sponsored ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -33,12 +36,13 @@ export function RestaurantReviewForm({ restaurant, review }: { restaurant: Resta
   const navigate = useNavigate()
 
   async function save() {
-    if (rating < 1 || busy) return
+    if (rating < 1 || busy || uploading) return
     setBusy(true)
     setError('')
     try {
       await reviewsApi.saveRestaurant(restaurant.id, { overall_score: rating, scores,
-        comment: comment.trim() || undefined, sponsored }, review)
+        comment: comment.trim() || undefined, sponsored,
+        photo_ids: hasLiveReviewMedia ? photos.map(({ id }) => id) : undefined }, review)
       toast(review ? '가게 리뷰를 수정했어요.' : '가게 리뷰를 등록했어요.')
       navigate(`/restaurants/${restaurant.id}?tab=reviews`)
     } catch (problem) {
@@ -80,13 +84,15 @@ export function RestaurantReviewForm({ restaurant, review }: { restaurant: Resta
         <div className="field"><label htmlFor="restaurant-review-comment">후기</label>
           <textarea id="restaurant-review-comment" maxLength={1000} value={comment} onChange={(event) => setComment(event.target.value)} />
         </div>
+        {hasLiveReviewMedia && <ReviewPhotoInput photos={photos} uploading={uploading}
+          onChange={setPhotos} onUploading={setUploading} />}
         <label className="checkline"><input type="checkbox" checked={sponsored}
           onChange={(event) => setSponsored(event.target.checked)} />광고·협찬</label>
       </fieldset>
       {error && <p className="notice" role="alert">{error}</p>}
       <div className="form-actions">
         <Link className="btn outline" to={`/restaurants/${restaurant.id}?tab=reviews`}>취소</Link>
-        <button className="btn" disabled={busy || rating < 1}>{review ? '수정 저장' : '가게 리뷰 등록'}</button>
+        <button className="btn" disabled={busy || uploading || rating < 1}>{review ? '수정 저장' : '가게 리뷰 등록'}</button>
       </div>
     </form>
   </div>

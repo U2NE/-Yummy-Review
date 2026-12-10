@@ -1,6 +1,9 @@
 import type { IncomingMessage } from 'node:http'
 import { readId, readPage } from './catalog.ts'
 import { ApiError, type Supabase } from './supabase.ts'
+import { reviewPhotoIds, withReviewPhotos } from './review-media.ts'
+
+type ReviewData = Record<string, unknown> & { photo_ids?: string[] }
 
 export function accessToken(request: IncomingMessage, required = true): string | undefined {
   const authorization = request.headers.authorization
@@ -65,29 +68,32 @@ function score(value: unknown, optional = false) {
 }
 
 export function createReviews(db: Supabase) {
-  const get = (reviewId: number, token: string | undefined) =>
-    db.rpc<Record<string, unknown>>('hanip_my_review', { p_review_id: reviewId }, token)
+  async function signed(rpc: string, args: object, token: string | undefined) {
+    const row = await db.rpc<ReviewData>(rpc, args, token)
+    return (await withReviewPhotos(db, [row], token))[0]
+  }
+  const get = (reviewId: number, token: string | undefined) => signed('hanip_my_review', { p_review_id: reviewId }, token)
   return {
     me: (token: string | undefined) => db.rpc<object>('hanip_me', {}, token),
     async list(menuId: number | null, params: URLSearchParams, token?: string) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위가 올바르지 않아요.')
-      const result = await db.rpc<{ items: object[]; total: number }>('hanip_menu_reviews', {
+      const result = await db.rpc<{ items: ReviewData[]; total: number }>('hanip_menu_reviews', {
         p_menu_id: menuId, p_limit: page_size, p_offset: offset, p_mine: menuId === null,
       }, token)
-      return { data: result.items, meta: { page, page_size, total: result.total } }
+      return { data: await withReviewPhotos(db, result.items, token), meta: { page, page_size, total: result.total } }
     },
     get,
     async listRestaurant(id: number, params: URLSearchParams, token?: string, managed = false) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
-      const result = await db.rpc<{ items: object[]; total: number }>('hanip_restaurant_reviews', {
+      const result = await db.rpc<{ items: ReviewData[]; total: number }>('hanip_restaurant_reviews', {
         p_restaurant_id: id, p_limit: page_size, p_offset: offset, p_managed: managed,
       }, token)
-      return { data: result.items, meta: { page, page_size, total: result.total } }
+      return { data: await withReviewPhotos(db, result.items, token), meta: { page, page_size, total: result.total } }
     },
     async saveRestaurant(body: Record<string, unknown>, id: number | null, token?: string) {
-      const permitted = new Set(['review_type', 'overall_score', 'scores', 'comment', 'sponsored',
+      const permitted = new Set(['review_type', 'overall_score', 'scores', 'comment', 'sponsored', 'photo_ids',
         id === null ? 'restaurant_id' : 'expected_updated_at'])
       const { scores, comment, expected_updated_at: expected, sponsored = false } = body
       if (Object.keys(body).some((key) => !permitted.has(key))
@@ -101,10 +107,10 @@ export function createReviews(db: Supabase) {
       if (entries.some(([key]) => !restaurantScoreKeys.has(key))) {
         throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰의 항목별 점수를 확인해 주세요.')
       }
-      return db.rpc('hanip_save_restaurant_review', { p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
+      return signed('hanip_save_restaurant_review_with_photos', { p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
         p_review_id: id, p_expected_updated_at: expected ?? null, p_rating: score(body.overall_score),
         p_scores: Object.fromEntries(entries.filter(([, value]) => value != null).map(([key, value]) => [key, score(value)])),
-        p_comment: comment ?? null, p_sponsored: sponsored }, token)
+        p_comment: comment ?? null, p_sponsored: sponsored, p_photo_ids: reviewPhotoIds(body.photo_ids) }, token)
     },
     async restaurantRatings(ids: number[]) {
       const ratings = new Map<number, RestaurantRatingRow>()
@@ -118,9 +124,9 @@ export function createReviews(db: Supabase) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
       const menu = params.get('menu_id')
-      const result = await db.rpc<{ items: object[]; total: number }>('hanip_list_drafts',
+      const result = await db.rpc<{ items: ReviewData[]; total: number }>('hanip_list_drafts',
         { p_menu_id: menu === null ? null : readId(menu), p_limit: page_size, p_offset: offset }, token)
-      return { data: result.items, meta: { page, page_size, total: result.total } }
+      return { data: await withReviewPhotos(db, result.items, token), meta: { page, page_size, total: result.total } }
     },
     async saveDraft(body: Record<string, unknown>, id: number | null, token: string | undefined) {
       const payload = body.payload
@@ -136,17 +142,17 @@ export function createReviews(db: Supabase) {
         || Object.keys(input).some((field) => !writeFields.includes(field as typeof writeFields[number]))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰 초안 입력을 확인해 주세요.')
       }
-      return db.rpc<object>('hanip_save_draft', {
+      return signed('hanip_save_draft_with_photos', {
         p_draft_id: id, p_menu_id: id === null ? readId(String(body.menu_id ?? '')) : null,
         p_expected_updated_at: body.expected_updated_at ?? null,
         p_overall_score: score(input.overall_score, true), p_taste_score: score(input.taste_score, true),
         p_value_score: score(input.value_score, true), p_portion_score: score(input.portion_score, true),
-        p_comment: comment ?? null, p_sponsored: sponsored,
+        p_comment: comment ?? null, p_sponsored: sponsored, p_photo_ids: reviewPhotoIds(body.photo_ids),
       }, token)
     },
     deleteDraft: (id: number, token: string | undefined) => db.rpc('hanip_delete_draft', { p_draft_id: id }, token),
     async save(body: Record<string, unknown>, reviewId: number | null, token: string | undefined) {
-      const accepted = new Set<string>([...writeFields, 'review_type', reviewId === null ? 'menu_id' : 'expected_updated_at'])
+      const accepted = new Set<string>([...writeFields, 'review_type', 'photo_ids', reviewId === null ? 'menu_id' : 'expected_updated_at'])
       if (reviewId === null) {
         accepted.add('draft_id')
         accepted.add('expected_draft_updated_at')
@@ -160,7 +166,7 @@ export function createReviews(db: Supabase) {
         || (reviewId !== null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰 입력값을 확인해 주세요.')
       }
-      const current = reviewId !== null && writeFields.some((name) => !Object.hasOwn(body, name))
+      const current: Record<string, unknown> = reviewId !== null && writeFields.some((name) => !Object.hasOwn(body, name))
         ? await get(reviewId, token) : {}
       const input = { ...current, ...body }
       const contents = {
@@ -169,15 +175,14 @@ export function createReviews(db: Supabase) {
         p_value_score: score(input.value_score, true), p_portion_score: score(input.portion_score, true),
         p_comment: input.comment ?? null, p_sponsored: input.sponsored ?? false,
       }
-      if (body.draft_id !== undefined) {
-        if (typeof body.expected_draft_updated_at !== 'string' || !Number.isFinite(Date.parse(body.expected_draft_updated_at))) {
-          throw new ApiError(422, 'INVALID_INPUT', '초안의 저장 시각을 확인해 주세요.')
-        }
-        return db.rpc<object>('hanip_post_draft', { ...contents, p_draft_id: readId(String(body.draft_id)),
-          p_expected_draft_updated_at: body.expected_draft_updated_at }, token)
+      if (body.draft_id !== undefined && (typeof body.expected_draft_updated_at !== 'string'
+        || !Number.isFinite(Date.parse(body.expected_draft_updated_at)))) {
+        throw new ApiError(422, 'INVALID_INPUT', '초안의 저장 시각을 확인해 주세요.')
       }
-      return db.rpc<object>('hanip_save_review', { ...contents,
+      return signed('hanip_save_review_with_photos', { ...contents,
         p_review_id: reviewId, p_expected_updated_at: reviewId === null ? null : updatedAt,
+        p_draft_id: body.draft_id === undefined ? null : readId(String(body.draft_id)),
+        p_expected_draft_updated_at: body.expected_draft_updated_at ?? null, p_photo_ids: reviewPhotoIds(body.photo_ids),
       }, token)
     },
     setDeleted: (reviewId: number, deleted: boolean, token: string | undefined) =>

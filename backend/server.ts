@@ -8,6 +8,7 @@ import { existingAccount } from './account.ts'
 import { createModeration } from './moderation.ts'
 import { createHoursManagement } from './hours.ts'
 import { createRestaurantRequests } from './restaurant-requests.ts'
+import { createReviewMedia } from './review-media.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -22,6 +23,14 @@ const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? 
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 const restaurantRequests = reviews && createRestaurantRequests(db, catalog)
+const serverKey = process.env.SUPABASE_SECRET_KEY
+const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && serverKey
+  ? createReviewMedia(db, createSupabase(SUPABASE_URL, serverKey, serverKey)) : undefined
+if (reviewMedia) {
+  const clean = () => reviewMedia.cleanup().catch(() => console.error('Review media cleanup will retry on the next run.'))
+  void clean()
+  setInterval(clean, 15 * 60_000).unref()
+}
 
 function send(response: ServerResponse, status: number, payload: object) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -68,6 +77,9 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { data: { ...member, ...access } })
     }
     if (reviews) {
+      if (reviewMedia && resource === 'review-media' && method === 'POST' && !id) {
+        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request)) })
+      }
       if (resource === 'me' && id === 'drafts') {
         const token = accessToken(request)
         if (method === 'GET' && !child) return send(response, 200, await reviews.drafts(url.searchParams, token))

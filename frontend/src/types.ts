@@ -122,6 +122,11 @@ export interface PriceHistory {
 export type ReviewStatus = 'public' | 'hidden' | 'deleted'
 
 /** reviews + 하위 타입 공통 */
+export interface ReviewPhoto {
+  id: string
+  url: string
+}
+
 interface ReviewBase {
   id: Id
   /** 로그인 없는 작성. 수정·삭제는 작성 때 정한 비밀번호로 확인한다(서버에만 해시로 저장). */
@@ -139,6 +144,7 @@ interface ReviewBase {
   restorableUntil?: IsoDateTime
   moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
   decisionReason?: string
+  photoAssets?: ReviewPhoto[]
 }
 
 /** menu_reviews */
