@@ -222,10 +222,17 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       return [...restaurantById.values()].filter((restaurant) => isAdmin || ids.includes(restaurant.id))
     },
     async managedMenus(restaurantId: number, token: string | undefined) {
-      const [state, rows] = await Promise.all([
-        snapshot(),
-        db.all<MenuRow>('menus', { restaurant_id: `eq.${restaurantId}`, select: menuFields, order: 'id.asc' }, token),
-      ])
+      const rows: MenuRow[] = []
+      let afterId = 0
+      for (;;) {
+        const page = await db.rpc<MenuRow[]>('hanip_managed_menu_rows', {
+          p_restaurant_id: restaurantId, p_after_id: afterId,
+        }, token)
+        rows.push(...page)
+        if (page.length < 100) break
+        afterId = page[page.length - 1].id
+      }
+      const state = await snapshot()
       return (await cards(state, rows, undefined, token)).map((card) => card.menu)
     },
     async categories() {

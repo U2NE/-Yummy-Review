@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { reviewsApi } from '../api/reviews'
+import { hasLiveManagement } from '../api/management'
 import { Breadcrumbs, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { dotDateTime } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { useAccount } from '../lib/account'
 
 export default function MyReviews() {
+  const { member } = useAccount()
   const reviews = useAsync(reviewsApi.listMine, [])
   const [restoring, setRestoring] = useState<number | null>(null)
   const [openedAt] = useState(() => Date.now())
@@ -21,6 +24,18 @@ export default function MyReviews() {
         <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
         <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
       </div>
+      {hasLiveManagement && member && <details className="panel">
+        <summary>가게 관리 권한을 받을 때 사용하는 계정 ID</summary>
+        <p><code>{member.user_id}</code></p>
+        <button className="btn outline" type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(member.user_id)
+            toast('계정 ID를 복사했어요.')
+          } catch {
+            toast('표시된 계정 ID를 선택해 복사해 주세요.')
+          }
+        }}>계정 ID 복사</button>
+      </details>}
       {reviews.error ? <ErrorBox error={reviews.error} /> : !reviews.data ? <Loading /> : (
         <div className="panel">
           {reviews.data.length === 0 && <p>아직 작성한 리뷰가 없어요.</p>}

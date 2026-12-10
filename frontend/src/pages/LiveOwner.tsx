@@ -1,22 +1,28 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { managementApi, managedStatuses, menuCategories } from '../api/management'
 import { api } from '../api'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
+import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, dotDateTime, money, todayKst } from '../lib/format'
 import type { Id, Menu, Restaurant } from '../types'
 import OwnerHours from './OwnerHours'
 import OwnerReviews from './OwnerReviews'
+import OwnerManagers from './OwnerManagers'
 
 export default function LiveOwner() {
+  const { member } = useAccount()
+  const [params] = useSearchParams()
   const restaurants = useAsync(managementApi.restaurants, [])
   const [selected, setSelected] = useState<Id | null>(null)
-  const [tab, setTab] = useState<'menus' | 'hours' | 'reviews'>('menus')
+  const [tab, setTab] = useState<'menus' | 'hours' | 'reviews' | 'managers'>(() => params.get('tab') === 'managers' ? 'managers' : 'menus')
   if (restaurants.error) return <ErrorBox error={restaurants.error} />
   if (!restaurants.data) return <Loading />
   const restaurant = restaurants.data.find((item) => item.id === selected) ?? restaurants.data[0]
+  const canDelegate = Boolean(restaurant && (member?.is_server_admin || member?.owner_restaurant_ids?.includes(restaurant.id)))
+  const currentTab = tab === 'managers' && !canDelegate ? 'menus' : tab
 
   return (
     <div className="wrap page">
@@ -31,13 +37,15 @@ export default function LiveOwner() {
       </div>
       {restaurant ? <>
         <div className="tabbar" aria-label="가게 관리 항목">
-          <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
-          <button className={tab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>
-          <button className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>리뷰·답글</button>
+          <button className={currentTab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
+          <button className={currentTab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>
+          <button className={currentTab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>리뷰·답글</button>
+          {canDelegate && <button className={currentTab === 'managers' ? 'active' : ''} onClick={() => setTab('managers')}>관리 권한</button>}
         </div>
-        {tab === 'menus' ? <OwnerMenus key={restaurant.id} restaurant={restaurant} />
-          : tab === 'hours' ? <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />
-            : <OwnerReviews key={restaurant.id} restaurantId={restaurant.id} />}
+        {currentTab === 'menus' && <OwnerMenus key={restaurant.id} restaurant={restaurant} />}
+        {currentTab === 'hours' && <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />}
+        {currentTab === 'reviews' && <OwnerReviews key={restaurant.id} restaurantId={restaurant.id} />}
+        {currentTab === 'managers' && <OwnerManagers key={restaurant.id} restaurant={restaurant} isAdmin={Boolean(member?.is_server_admin)} />}
       </> : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
     </div>
   )

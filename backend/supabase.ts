@@ -30,6 +30,9 @@ const reviewErrors: Record<string, [number, string]> = {
   DUPLICATE_REPORT: [409, '이미 신고한 리뷰예요.'],
   DUPLICATE_REPLY: [409, '이미 답글이 등록됐어요. 기존 답글을 수정해 주세요.'],
   ADMIN_REQUIRED: [403, '서비스 관리자 권한이 필요해요.'],
+  ACCOUNT_NOT_FOUND: [404, '일치하는 계정을 찾을 수 없어요.'],
+  OWNER_PHONE_VERIFICATION_REQUIRED: [422, '가게 대표 전화로 사장임을 확인해 주세요.'],
+  ALREADY_RESTAURANT_OWNER: [409, '이미 이 가게의 사장 계정으로 연결되어 있어요.'],
   ALREADY_PROCESSED: [409, '이미 처리된 신고예요.'],
   REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],
 }

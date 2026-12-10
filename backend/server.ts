@@ -114,7 +114,7 @@ const server = createServer(async (request, response) => {
       const token = accessToken(request)
       if (!child) {
         const access = await management.access(token)
-        return send(response, 200, { data: await catalog.managedRestaurants(access.owner_restaurant_ids, access.is_server_admin) })
+        return send(response, 200, { data: await catalog.managedRestaurants(access.managed_restaurant_ids, access.is_server_admin) })
       }
       if (extra === 'menus') {
         const restaurantId = readId(child)
@@ -124,6 +124,14 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (id === 'restaurants' && extra === 'managers') {
+        const restaurantId = readId(child)
+        if (method === 'GET') return send(response, 200, { data: await management.managers(restaurantId, token) })
+        if (method === 'POST' || method === 'DELETE') {
+          await management.changeManager(restaurantId, method === 'POST', await readJson(request), token)
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
+      }
       if (reviews && id === 'restaurants' && extra === 'reviews' && method === 'GET') {
         return send(response, 200, await reviews.listRestaurant(readId(child), url.searchParams, token, true))
       }

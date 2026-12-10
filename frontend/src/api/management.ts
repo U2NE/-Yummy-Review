@@ -41,6 +41,16 @@ export interface ServicePeriod {
   season: RestaurantHours['season']
 }
 
+export type ManagerRole = 'owner' | 'staff' | 'contractor'
+
+export interface RestaurantManager {
+  user_id: string
+  nickname: string
+  manager_role: ManagerRole
+  granted_at: string
+  phone_verified_at: string | null
+}
+
 export const managementApi = {
   async restaurants() {
     return (await accountRequest<{ data: Restaurant[] }>('/owner/restaurants')).data
@@ -92,5 +102,13 @@ export const managementApi = {
   },
   async changeReply(id: Id, method: 'POST' | 'PATCH' | 'DELETE', body: string) {
     await accountRequest(`/manage/reviews/${id}/reply`, method, method === 'DELETE' ? undefined : { body })
+  },
+  async managers(id: Id) {
+    return (await accountRequest<{ data: RestaurantManager[] }>(`/manage/restaurants/${id}/managers`)).data
+  },
+  async changeManager(id: Id, grant: boolean, user: string, role: ManagerRole, reason: string, phoneVerified: boolean) {
+    await accountRequest(`/manage/restaurants/${id}/managers`, grant ? 'POST' : 'DELETE', {
+      user_id: user, manager_role: role, reason, phone_verified: phoneVerified,
+    })
   },
 }

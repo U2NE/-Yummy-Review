@@ -5,6 +5,7 @@ import { readId } from './catalog.ts'
 interface Access {
   is_server_admin: boolean
   owner_restaurant_ids: number[]
+  managed_restaurant_ids: number[]
 }
 
 interface Operations {
@@ -16,17 +17,32 @@ interface Operations {
 
 export function createManagement(db: Supabase) {
   async function access(token: string | undefined): Promise<Access> {
-    const [roles] = await db.rpc<Access[]>('get_my_access', {}, token)
-    return roles ?? { is_server_admin: false, owner_restaurant_ids: [] }
+    const [roles] = await db.rpc<Access[]>('hanip_management_access', {}, token)
+    return roles ?? { is_server_admin: false, owner_restaurant_ids: [], managed_restaurant_ids: [] }
   }
 
   return {
     access,
     async requireRestaurant(restaurantId: number, token: string | undefined) {
       const roles = await access(token)
-      if (!roles.is_server_admin && !roles.owner_restaurant_ids.includes(restaurantId)) {
+      if (!roles.is_server_admin && !roles.managed_restaurant_ids.includes(restaurantId)) {
         throw new ApiError(403, 'FORBIDDEN', '이 가게를 관리할 권한이 없어요.')
       }
+    },
+    managers(id: number, token: string | undefined) {
+      return db.rpc('hanip_restaurant_managers', { p_restaurant_id: id }, token)
+    },
+    changeManager(id: number, grant: boolean, input: Record<string, unknown>, token: string | undefined) {
+      const { user_id: user, manager_role: role, phone_verified: verified, reason } = input
+      if (typeof user !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(user.trim())
+        || (role !== 'owner' && role !== 'staff' && role !== 'contractor')
+        || typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500) {
+        throw new ApiError(422, 'INVALID_INPUT', '계정 ID, 권한과 처리 사유를 확인해 주세요.')
+      }
+      return db.rpc('hanip_change_restaurant_manager', {
+        p_restaurant_id: id, p_user_id: user.trim(), p_role: role, p_grant: grant,
+        p_phone_verified: verified === true, p_reason: reason.trim(),
+      }, token)
     },
     async operations(ids: number[], token?: string) {
       const result = new Map<number, Operations>()

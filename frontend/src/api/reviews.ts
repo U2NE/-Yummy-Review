@@ -23,6 +23,7 @@ export interface Member {
   writing_enabled: boolean
   is_server_admin?: boolean
   owner_restaurant_ids?: Id[]
+  managed_restaurant_ids?: Id[]
 }
 
 export interface ReviewRow {
