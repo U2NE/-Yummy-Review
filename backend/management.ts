@@ -107,11 +107,13 @@ export function createManagement(db: Supabase) {
       return photo === undefined ? db.rpc<object>('hanip_save_menu_with_type', args, token)
         : db.rpc<object>('hanip_managed_menu_save_photo', { ...args, p_set_photo: true, p_photo_id: photo }, token)
     },
-    changeMenuType(id: number | null, name: unknown, remove: boolean, token?: string) {
+    changeCategory(kind: 'menu_types' | 'locations' | 'foods', id: number | null, name: unknown, remove: boolean, token?: string) {
       if (!remove && (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 80)) {
-        throw new ApiError(422, 'INVALID_INPUT', '메뉴 종류 이름을 확인해 주세요.')
+        throw new ApiError(422, 'INVALID_INPUT', '분류 이름을 확인해 주세요.')
       }
-      return db.rpc('hanip_change_menu_type', { p_id: id, p_name: name ?? null, p_delete: remove }, token)
+      const args = { p_id: id, p_name: name ?? null, p_delete: remove }
+      return kind === 'menu_types' ? db.rpc('hanip_change_menu_type', args, token)
+        : db.rpc('hanip_change_catalog_category', { ...args, p_kind: kind }, token)
     },
     reply(id: number, action: 'create' | 'update' | 'remove', body: unknown, token?: string) {
       if (action !== 'remove' && (typeof body !== 'string' || !body.trim() || [...body.trim()].length > 500)) {

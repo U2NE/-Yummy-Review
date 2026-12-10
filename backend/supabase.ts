@@ -23,7 +23,7 @@ const reviewErrors: Record<string, [number, string]> = {
   TARGET_NOT_REVIEWABLE: [409, '현재 이 대상에 리뷰를 남길 수 없어요.'],
   STALE_WRITE: [409, '다른 변경이 먼저 저장됐어요. 페이지를 새로고침해 주세요.'],
   DRAFT_EXISTS: [409, '이 메뉴에 임시 저장한 리뷰가 있어요. 새로고침한 뒤 이어서 작성해 주세요.'],
-  CATEGORY_IN_USE: [409, '사용 중인 메뉴 종류예요. 연결한 메뉴의 분류를 먼저 변경해 주세요.'],
+  CATEGORY_IN_USE: [409, '가게, 메뉴 또는 등록 요청에서 사용 중인 분류예요.'],
   RESTAURANT_REQUEST_EXISTS: [409, '이 가게는 이미 등록 검토 중이에요.'],
   RESTAURANT_ALREADY_LISTED: [409, '이미 같은 이름으로 등록된 가게가 있어요.'],
   OVERLAPPING_HOURS: [422, '서로 겹치는 영업시간을 확인해 주세요.'],

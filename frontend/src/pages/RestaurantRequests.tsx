@@ -112,7 +112,7 @@ function RestaurantRequestsList({ admin = false }: { admin?: boolean }) {
       {requests.data.data.map((request) => <article className="panel" key={request.id}>
         <div className="mini-head"><h2>{request.name}</h2><span className="tag gray">{status[request.publication_status]}</span></div>
         <p>{request.address} · 정문에서 도보 {request.walk_minutes}분</p>
-        <p>{request.region} · {request.food_codes.map((code) => cuisine.get(code) ?? code).join(', ')}</p>
+        <p>{request.location_label ?? request.region} · {(request.food_labels ?? request.food_codes.map((code) => cuisine.get(code) ?? code)).join(', ')}</p>
         {request.phone && <p>{request.phone}</p>}
         {request.is_cafeteria && <p>학식당 {[request.building, request.contractor].filter(Boolean).join(' · ')}</p>}
         <small>{dotDateTime(request.created_at)}</small>

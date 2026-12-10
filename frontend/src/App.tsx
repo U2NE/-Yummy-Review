@@ -63,6 +63,8 @@ export default function App() {
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />
             <Route path="admin/service-seasons" element={hasLiveManagement ? <RequireMember><AdminSeasons /></RequireMember> : unavailable} />
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
+            <Route path="admin/categories/locations" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="locations" /></RequireMember> : unavailable} />
+            <Route path="admin/categories/foods" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="foods" /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
             <Route path="admin/corrections" element={hasLiveManagement && hasLiveReviewMedia ? <RequireMember><AdminCorrections /></RequireMember> : unavailable} />
             <Route path="admin/menu-contributions" element={hasLiveReviewMedia ? <RequireMember><AdminMenuContributions /></RequireMember> : unavailable} />

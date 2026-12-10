@@ -21,8 +21,10 @@ export interface RestaurantRequest {
   name: string
   address: string
   region: string
+  location_label?: string | null
   walk_minutes: number
   food_codes: string[]
+  food_labels?: string[] | null
   phone: string | null
   is_cafeteria: boolean
   building: string | null

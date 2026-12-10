@@ -2,6 +2,7 @@ import type { DayOverride, Id, Menu, MenuType, Restaurant, RestaurantHours } fro
 import { accountRequest, hasLiveReviews } from './reviews'
 
 export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
+export type CategoryKind = 'menu_types' | 'locations' | 'foods'
 
 export const managedStatuses = [
   ['on_sale', '판매 중'], ['seasonal', '시즌 한정'], ['discontinued', '판매 종료'], ['unreleased', '출시 전 비공개'],
@@ -101,15 +102,15 @@ export const managementApi = {
   async replacePeriods(periods: ServicePeriod[]) {
     return accountRequest('/admin/service-seasons', 'PUT', { periods })
   },
-  async menuTypes() {
-    return (await accountRequest<{ data: MenuType[] }>('/admin/categories/menu_types')).data
+  async categories(kind: CategoryKind) {
+    return (await accountRequest<{ data: MenuType[] }>(`/admin/categories/${kind}`)).data
   },
-  async changeMenuType(id: Id | null, name: string) {
-    await accountRequest(id === null ? '/admin/categories/menu_types' : `/admin/categories/menu_types/${id}`,
+  async changeCategory(kind: CategoryKind, id: Id | null, name: string) {
+    await accountRequest(id === null ? `/admin/categories/${kind}` : `/admin/categories/${kind}/${id}`,
       id === null ? 'POST' : 'PATCH', { name })
   },
-  async removeMenuType(id: Id) {
-    await accountRequest(`/admin/categories/menu_types/${id}`, 'DELETE')
+  async removeCategory(kind: CategoryKind, id: Id) {
+    await accountRequest(`/admin/categories/${kind}/${id}`, 'DELETE')
   },
   async changeReply(id: Id, method: 'POST' | 'PATCH' | 'DELETE', body: string) {
     await accountRequest(`/manage/reviews/${id}/reply`, method, method === 'DELETE' ? undefined : { body })

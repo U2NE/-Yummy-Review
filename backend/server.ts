@@ -24,7 +24,7 @@ const hours = management && createHoursManagement(db)
 const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
-const restaurantRequests = reviews && createRestaurantRequests(db, catalog)
+const restaurantRequests = reviews && createRestaurantRequests(db)
 const corrections = reviews && createCorrections(db)
 const menuContributions = reviews && createMenuContributions(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
@@ -50,7 +50,7 @@ const server = createServer(async (request, response) => {
     const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
-        || (resource === 'admin' && id === 'categories' && child === 'menu_types'))) && !(moderation && resource === 'admin')
+        || (resource === 'admin' && id === 'categories'))) && !(moderation && resource === 'admin')
         && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests')
         && !(menuContributions && resource === 'admin' && id === 'menu-contributions'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
@@ -248,12 +248,12 @@ const server = createServer(async (request, response) => {
       }
       return send(response, 200, { data: await catalog.seasons() })
     }
-    if (management && resource === 'admin' && id === 'categories' && child === 'menu_types') {
+    if (management && resource === 'admin' && id === 'categories' && (child === 'menu_types' || child === 'locations' || child === 'foods')) {
       const token = accessToken(request)
       if (!(await management.access(token)).is_server_admin) throw new ApiError(403, 'FORBIDDEN', '서비스 관리자만 변경할 수 있어요.')
-      if (method === 'GET' && !extra) return send(response, 200, { data: (await catalog.categories()).menu_types })
+      if (method === 'GET' && !extra) return send(response, 200, { data: (await catalog.categories())[child] })
       if ((method === 'POST' && !extra) || ((method === 'PATCH' || method === 'DELETE') && extra)) {
-        const data = await management.changeMenuType(extra ? readId(extra) : null,
+        const data = await management.changeCategory(child, extra ? readId(extra) : null,
           method === 'DELETE' ? null : (await readJson(request)).name, method === 'DELETE', token)
         catalog.invalidate()
         if (method === 'DELETE') return void response.writeHead(204, { 'cache-control': 'no-store' }).end()

@@ -1,4 +1,4 @@
-import { readId, readPage, type Catalog } from './catalog.ts'
+import { readId, readPage } from './catalog.ts'
 import { ApiError, type Supabase } from './supabase.ts'
 
 function invalid() {
@@ -11,7 +11,7 @@ function optional(value: unknown, limit: number) {
   return value.trim() || null
 }
 
-export function createRestaurantRequests(db: Supabase, catalog: Catalog) {
+export function createRestaurantRequests(db: Supabase) {
   return {
     async submit(input: Record<string, unknown>, token?: string) {
       const name = optional(input.name, 160)
@@ -21,11 +21,11 @@ export function createRestaurantRequests(db: Supabase, catalog: Catalog) {
       if (!name || !address || (phone && !/^[0-9+() .-]+$/.test(phone)) || typeof walk !== 'number'
         || !Number.isInteger(walk) || walk < 0 || walk > 2147483647 || typeof cafeteria !== 'boolean'
         || (solo != null && typeof solo !== 'boolean') || !Array.isArray(food) || food.length < 1 || food.length > 8) throw invalid()
-      const { region, codes } = await catalog.requestCategories(readId(String(input.location_category_id ?? '')),
-        [...new Set(food.map((value) => readId(String(value))))])
-      return db.rpc('hanip_request_restaurant', { p_data: { name, address, region, walk_minutes: walk, food_codes: codes, phone,
+      return db.rpc('hanip_request_restaurant_with_categories', { p_data: { name, address, walk_minutes: walk, phone,
         is_cafeteria: cafeteria, building: optional(input.building, 160), contractor: optional(input.contractor, 160),
-        solo_friendly: solo ?? null } }, token)
+        solo_friendly: solo ?? null },
+        p_location_id: readId(String(input.location_category_id ?? '')), p_food_ids: [...new Set(food.map((value) => readId(String(value))))],
+      }, token)
     },
     async list(admin: boolean, params: URLSearchParams, token?: string) {
       const { page, page_size, offset } = readPage(params)
