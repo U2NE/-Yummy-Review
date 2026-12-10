@@ -10,6 +10,16 @@ export class ApiError extends Error {
 }
 
 const PAGE_SIZE = 100
+const reviewErrors: Record<string, [number, string]> = {
+  AUTH_REQUIRED: [401, '로그인해 주세요.'],
+  PASSWORD_CHANGE_REQUIRED: [403, '기존 계정의 비밀번호를 변경한 뒤 다시 시도해 주세요.'],
+  SCHOOL_VERIFICATION_REQUIRED: [403, '학교 이메일 인증이 필요해요.'],
+  INVALID_INPUT: [422, '리뷰 입력값을 확인해 주세요.'],
+  NOT_FOUND: [404, '리뷰를 찾을 수 없어요.'],
+  TARGET_NOT_REVIEWABLE: [409, '현재 이 메뉴에 리뷰를 남길 수 없어요.'],
+  STALE_WRITE: [409, '이미 변경된 리뷰예요. 페이지를 새로고침해 주세요.'],
+  RESTORE_EXPIRED: [409, '리뷰 복구 기간이 지났어요.'],
+}
 
 export function createSupabase(projectUrl: string, publishableKey: string) {
   const project = new URL(projectUrl)
@@ -26,6 +36,14 @@ export function createSupabase(projectUrl: string, publishableKey: string) {
     const response = await fetch(new URL(path, project), { ...options, headers, signal: AbortSignal.timeout(8_000) })
       .catch(() => { throw new ApiError(502, 'SUPABASE_UNAVAILABLE', 'Supabase에 연결하지 못했어요.') })
     if (!response.ok) {
+      const error = await response.json().catch(() => null) as { code?: string; message?: string } | null
+      const message = error?.message
+      const known = message && Object.hasOwn(reviewErrors, message) ? reviewErrors[message] : null
+      if (known && message) throw new ApiError(known[0], message, known[1])
+      if (response.status === 401 && token) throw new ApiError(401, 'AUTH_REQUIRED', reviewErrors.AUTH_REQUIRED[1])
+      if (['23514', '23502', '22P02', '22007'].includes(error?.code ?? '')) {
+        throw new ApiError(422, 'INVALID_INPUT', reviewErrors.INVALID_INPUT[1])
+      }
       throw new ApiError(502, 'SUPABASE_REQUEST_FAILED', 'Supabase에서 데이터를 불러오지 못했어요.')
     }
     return response.status === 204 ? undefined as T : await response.json() as T

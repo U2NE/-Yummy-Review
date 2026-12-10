@@ -122,6 +122,9 @@ export interface MenuReview extends ReviewBase {
   tasteScore?: number
   valueScore?: number
   portionScore?: number
+  ownedByMe?: boolean
+  updatedAt?: IsoDateTime
+  restorableUntil?: IsoDateTime
 }
 
 /** restaurant_reviews */

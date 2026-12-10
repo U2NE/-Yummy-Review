@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, isLive, type MenuSort } from '../api'
+import { hasLiveReviews } from '../api/reviews'
 import { useAsync } from '../lib/useAsync'
 import { MenuCard } from '../components/ui'
 import bowl from '../assets/images/bowl.jpg'
@@ -146,9 +147,10 @@ export default function Home() {
               </button>
             ))}
             <select className="sort" aria-label="메뉴 정렬" value={sort} onChange={(e) => setSort(e.target.value as MenuSort)}>
-              {isLive ? <option value="latest">최근 등록 순</option> : <option value="rating">평점 높은 순</option>}
+              {isLive && <option value="latest">최근 등록 순</option>}
+              {(!isLive || hasLiveReviews) && <option value="rating">평점 높은 순</option>}
               <option value="price">가격 낮은 순</option>
-              {!isLive && <option value="reviews">리뷰 많은 순</option>}
+              {(!isLive || hasLiveReviews) && <option value="reviews">리뷰 많은 순</option>}
             </select>
           </div>
           <div className="menu-grid">
@@ -160,7 +162,7 @@ export default function Home() {
         </div>
       </section>
 
-      {!isLive && <section className="join-banner">
+      {(!isLive || hasLiveReviews) && <section className="join-banner">
         <div className="wrap">
           <div>
             <div className="eyebrow">Made for students</div>

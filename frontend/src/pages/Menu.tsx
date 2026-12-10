@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
+import { hasLiveReviews } from '../api/reviews'
+import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs } from '../components/ui'
@@ -10,9 +12,14 @@ import { CorrectionDialog } from '../components/CorrectionDialog'
 
 export default function MenuPage() {
   const id = Number(useParams().id)
+  const { signedIn } = useAccount()
   const [correction, setCorrection] = useState(false)
   const detail = useAsync(() => api.getMenu(id), [id])
-  const reviews = useAsync(() => api.listMenuReviews(id), [id])
+  const reviews = useAsync(() => api.listMenuReviews(id), [id, signedIn])
+  const reloadReviews = () => {
+    reviews.reload()
+    detail.reload()
+  }
   const siblings = useAsync(
     () => (detail.data ? api.listRestaurantMenus(detail.data.restaurant.id) : Promise.resolve([])),
     [detail.data?.restaurant.id],
@@ -67,7 +74,7 @@ export default function MenuPage() {
             </div>
           </div>
           <div className="head-actions">
-            {!isLive && <Link className="btn" to={`/write/${m.id}`}>
+            {(!isLive || hasLiveReviews) && <Link className="btn" to={`/write/${m.id}`}>
               이 메뉴 리뷰 쓰기 ↗
             </Link>}
             {menuType && (
@@ -91,7 +98,10 @@ export default function MenuPage() {
             <small>최신순</small>
           </div>
           {reviews.data?.length === 0 && <p className="muted">아직 리뷰가 없어요. 첫 한입을 남겨 주세요.</p>}
-          {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reviews.reload} />)}
+          {reviews.error && <div className="notice" role="alert">
+            {reviews.error.message}{' '}<button type="button" className="text-btn" onClick={reviews.reload}>다시 시도</button>
+          </div>}
+          {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reloadReviews} />)}
         </section>
         <aside>
           <div className="panel">
@@ -112,7 +122,7 @@ export default function MenuPage() {
             </div>
             <div className="notice">
               공개된 리뷰만 집계합니다.
-              {!isLive && <><br />같은 회원이 여러 번 리뷰할 수 있어 리뷰 수가 평가 인원보다 많을 수 있어요.</>}
+              {(!isLive || hasLiveReviews) && <><br />같은 회원이 여러 번 리뷰할 수 있어 리뷰 수가 평가 인원보다 많을 수 있어요.</>}
             </div>
             {!isLive && <div className="line" />}
             {!isLive && <button className="inline-link" onClick={() => setCorrection(true)}>

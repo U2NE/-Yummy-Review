@@ -1,5 +1,7 @@
 import type { FoodCategory, LocationCategory, MenuDetail, MenuListItem } from '../types'
 import type { HanipApi, MenuSort } from './types'
+import { request } from './request'
+import { hasLiveReviews, reviewsApi } from './reviews'
 
 interface Page<T> {
   data: T[]
@@ -12,13 +14,7 @@ const cover = <T extends MenuListItem>(item: T): T =>
   item.menu.image ? item : { ...item, menu: { ...item.menu, image: '/favicon.svg' } }
 
 export function createHttpApi(base: string): HanipApi {
-  async function get<T>(path: string): Promise<T> {
-    const response = await fetch(`${base.replace(/\/$/, '')}${path}`)
-    const payload = await response.json().catch(() => null)
-    if (!response.ok || !payload) throw new Error(payload?.error?.message ?? '한입 API에 연결하지 못했어요.')
-    return payload as T
-  }
-
+  const get = <T>(path: string) => request<T>(base, path)
   const data = async <T>(path: string) => (await get<{ data: T }>(path)).data
   let categoryRequest: Promise<{ locations: LocationCategory[]; foods: FoodCategory[] }> | undefined
   function categories() {
@@ -58,7 +54,8 @@ export function createHttpApi(base: string): HanipApi {
     getMenu: async (id) => cover(await data<MenuDetail>(`/menus/${id}`)),
     getRestaurant: (id) => data(`/restaurants/${id}`),
     listRestaurantMenus: (id) => menus(`/restaurants/${id}/menus`, new URLSearchParams()),
-    listMenuReviews: async () => [], listRestaurantReviews: async () => [],
+    listMenuReviews: (id) => hasLiveReviews ? reviewsApi.listForMenu(id) : Promise.resolve([]),
+    listRestaurantReviews: async () => [],
     listSameTypeMenus: unsupported, getMenuType: unsupported,
     createMenuReview: unsupported, getMenuReview: unsupported, checkReviewPassword: unsupported,
     updateMenuReview: unsupported, deleteReview: unsupported, submitCorrection: unsupported,

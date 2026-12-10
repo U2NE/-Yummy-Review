@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { hasLiveReviews, reviewsApi } from '../api/reviews'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { Breadcrumbs, PageHeading } from '../components/ui'
@@ -16,9 +17,9 @@ const caption = (v: number) => (v >= 4 ? '맛있는 한 끼였어요' : v >= 3 ?
  */
 export default function Write() {
   const { menuId, reviewId } = useParams()
-  if (reviewId) return <EditReview reviewId={Number(reviewId)} />
+  if (reviewId) return <EditReview key={reviewId} reviewId={Number(reviewId)} />
   if (!menuId) return <PickMenu />
-  return <NewReview menuId={Number(menuId)} />
+  return <NewReview key={menuId} menuId={Number(menuId)} />
 }
 
 /** 헤더의 '리뷰 쓰기'로 들어오면 메뉴부터 고른다. */
@@ -59,14 +60,15 @@ function EditReview({ reviewId }: { reviewId: number }) {
   const state = useLocation().state as { password?: string } | null
   const [password, setPassword] = useState(state?.password ?? null)
   const data = useAsync(async () => {
-    const review = await api.getMenuReview(reviewId)
+    const review = await (hasLiveReviews ? reviewsApi.getMine(reviewId) : api.getMenuReview(reviewId))
     return { review, detail: await api.getMenu(review.menuId) }
   }, [reviewId])
 
   if (data.error) return <ErrorBox error={data.error} />
   if (!data.data) return <Loading />
-  if (password == null) return <PasswordGate reviewId={reviewId} onOk={setPassword} />
-  return <ReviewForm detail={data.data.detail} editing={{ review: data.data.review, password }} />
+  if (data.data.review.status === 'deleted') return <div className="wrap page"><Link to="/me/reviews">내 리뷰에서 복구하기 →</Link></div>
+  if (!hasLiveReviews && password == null) return <PasswordGate reviewId={reviewId} onOk={setPassword} />
+  return <ReviewForm key={reviewId} detail={data.data.detail} editing={{ review: data.data.review, password: password ?? undefined }} />
 }
 
 function PasswordGate({ reviewId, onOk }: { reviewId: number; onOk: (pw: string) => void }) {
@@ -100,7 +102,7 @@ function PasswordGate({ reviewId, onOk }: { reviewId: number; onOk: (pw: string)
   )
 }
 
-function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { review: MenuReview; password: string } }) {
+function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { review: MenuReview; password?: string } }) {
   const { menu: m, restaurant: r } = detail
   const prev = editing?.review
   const navigate = useNavigate()
@@ -129,10 +131,12 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
     setBusy(true)
     try {
       if (editing) {
-        await api.updateMenuReview(editing.review.id, editing.password, body)
+        if (hasLiveReviews) await reviewsApi.update(editing.review, body)
+        else await api.updateMenuReview(editing.review.id, editing.password ?? '', body)
         toast('리뷰를 수정했어요.')
       } else {
-        await api.createMenuReview({ ...body, menuId: m.id, nickname, password })
+        if (hasLiveReviews) await reviewsApi.create(m.id, body)
+        else await api.createMenuReview({ ...body, menuId: m.id, nickname, password })
         toast('리뷰를 등록했어요. 고마워요!')
       }
       navigate(`/menus/${m.id}`)
@@ -168,7 +172,7 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
             </div>
           </div>
 
-          {!editing && (
+          {!editing && !hasLiveReviews && (
             <div className="field" style={{ marginTop: 0 }}>
               <label>
                 작성자 정보 <span className="required">필수</span>
@@ -236,7 +240,7 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
             <textarea id="review-text" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="어떤 맛이었나요? 양이나 가격은 어땠는지도 궁금해요." />
           </div>
 
-          <div className="field">
+          {!hasLiveReviews && <div className="field">
             <label>
               사진 남기기 <small>선택 · 최대 5장</small>
             </label>
@@ -248,7 +252,7 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
                 <p>직접 찍었거나 사용 권리가 있는 사진을 올려주세요.</p>
               </div>
             </button>
-          </div>
+          </div>}
 
           <label className="checkline">
             <input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} />이 메뉴 또는 서비스를 무상 제공받았어요. <span className="tag gray">광고·협찬 표시</span>
@@ -258,7 +262,7 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
             <Link className="btn outline" to={`/menus/${m.id}`}>
               취소
             </Link>
-            <button className="btn" disabled={busy || (!editing && (!nickname.trim() || password.length < 4))}>
+            <button className="btn" disabled={busy || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
               {editing ? '수정 저장하기 ↗' : '리뷰 등록하기 ↗'}
             </button>
           </div>
@@ -270,13 +274,13 @@ function ReviewForm({ detail, editing }: { detail: MenuDetail; editing?: { revie
             <ol>
               <li>직접 경험한 내용을 남겨주세요.</li>
               <li>다른 사람의 취향도 존중해요.</li>
-              <li>가격이 다르면 정정 제보로 알려주세요.</li>
+              {!hasLiveReviews && <li>가격이 다르면 정정 제보로 알려주세요.</li>}
             </ol>
-            <div className="notice">
+            {!hasLiveReviews && <div className="notice">
               로그인 없이 닉네임과 비밀번호로 남겨요.
               <br />
               비밀번호를 잊으면 수정·삭제할 수 없어요.
-            </div>
+            </div>}
             <div className="tip-illustration">
               <span>★</span>
             </div>

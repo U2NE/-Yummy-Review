@@ -1,5 +1,6 @@
 import type { MenuDetail, RatingSummary, Restaurant } from '../frontend/src/types.ts'
 import { ApiError, type Supabase } from './supabase.ts'
+import type { Reviews } from './reviews.ts'
 
 const cuisines = new Map([
   ['KOREAN', '한식'], ['WESTERN', '양식'], ['CHINESE', '중식'], ['JAPANESE', '일식'],
@@ -49,7 +50,7 @@ export function readPage(params: URLSearchParams) {
   return { page, page_size: pageSize, offset: (page - 1) * pageSize }
 }
 
-export function createCatalog(db: Supabase) {
+export function createCatalog(db: Supabase, reviews?: Reviews) {
   let cached: { until: number; data: ReturnType<typeof load> } | undefined
   async function load() {
     const [restaurants, menus] = await Promise.all([
@@ -91,12 +92,13 @@ export function createCatalog(db: Supabase) {
     return data
   }
 
-  async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[]) {
+  async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[], summaries?: Awaited<ReturnType<Reviews['ratings']>>) {
     const mediaIds = [...new Set(rows.map((row) => row.photo_media_id).filter((id) => id != null))]
     const photos = await db.signedImages(mediaIds).catch(() => new Map<string, string>())
     return rows.map((row): MenuDetail => {
       const restaurant = data.restaurantById.get(row.restaurant_id)
       if (!restaurant) throw missing()
+      const summary = summaries?.get(row.id)
       return {
         menu: {
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
@@ -105,8 +107,11 @@ export function createCatalog(db: Supabase) {
         },
         restaurant, locationName: data.locations.find((item) => item.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
         categoryName: cuisines.get(row.cuisine_category)?.name ?? '기타',
-        rating: emptyRating,
-        aspectAverages: { taste: null, value: null, portion: null }, menuType: null,
+        rating: summary ? { average: summary.rating, raters: summary.rater_count, reviewCount: summary.review_count } : emptyRating,
+        aspectAverages: {
+          taste: summary?.taste_rating ?? null, value: summary?.value_rating ?? null, portion: summary?.portion_rating ?? null,
+        },
+        menuType: null,
       }
     })
   }
@@ -118,7 +123,9 @@ export function createCatalog(db: Supabase) {
     },
     async homeStats() {
       const data = await snapshot()
-      return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: 0 }
+      const summaries = await reviews?.ratings(data.menus.map((menu) => menu.id))
+      const reviewCount = [...(summaries?.values() ?? [])].reduce((sum, row) => sum + row.review_count, 0)
+      return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: reviewCount }
     },
     async listMenus(params: URLSearchParams, restaurantId?: number) {
       const { page, page_size, offset } = readPage(params)
@@ -138,13 +145,17 @@ export function createCatalog(db: Supabase) {
           && (food == null || cuisines.get(row.cuisine_category)?.id === food)
           && (!search || `${row.name} ${restaurant.name}`.toLocaleLowerCase('ko').includes(search))
       })
+      const rankByRating = sort === 'rating_desc' || sort === 'reviews_desc'
+      const allRatings = rankByRating ? await reviews?.ratings(rows.map((row) => row.id)) : undefined
       rows.sort((a, b) => {
         if (sort === 'price_asc') return (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity) || a.id - b.id
+        if (sort === 'rating_desc' && allRatings) return (allRatings.get(b.id)?.rating ?? -1) - (allRatings.get(a.id)?.rating ?? -1) || a.id - b.id
+        if (sort === 'reviews_desc' && allRatings) return (allRatings.get(b.id)?.review_count ?? 0) - (allRatings.get(a.id)?.review_count ?? 0) || a.id - b.id
         return b.id - a.id
       })
       const visible = rows.slice(offset, offset + page_size)
       return {
-        data: await cards(data, visible),
+        data: await cards(data, visible, allRatings ?? await reviews?.ratings(visible.map((row) => row.id))),
         meta: { page, page_size, total: rows.length },
       }
     },
@@ -152,7 +163,7 @@ export function createCatalog(db: Supabase) {
       const data = await snapshot()
       const row = data.menus.find((menu) => menu.id === id)
       if (!row) throw missing()
-      const [card] = await cards(data, [row])
+      const [card] = await cards(data, [row], await reviews?.ratings([row.id]))
       return card
     },
     async restaurant(id: number) {

@@ -12,11 +12,18 @@ import Owner from './pages/Owner'
 import Admin from './pages/Admin'
 import { isLive } from './api'
 import { ErrorBox } from './components/feedback'
+import { hasLiveReviews } from './api/reviews'
+import { AccountProvider, RequireMember } from './lib/account'
+import AccountLogin from './pages/AccountLogin'
+import AccountPassword from './pages/AccountPassword'
+import MyReviews from './pages/MyReviews'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
+  const write = hasLiveReviews ? <RequireMember school><Write /></RequireMember> : isLive ? unavailable : <Write />
   return (
     <SessionProvider>
+      <AccountProvider>
       <ToastProvider>
         <Routes>
           <Route element={<Layout />}>
@@ -24,16 +31,21 @@ export default function App() {
             <Route path="restaurants/:id" element={<RestaurantPage />} />
             <Route path="menus/:id" element={<MenuPage />} />
             <Route path="compare/:menuId" element={<Compare />} />
-            <Route path="login" element={isLive ? unavailable : <Login />} />
-            <Route path="write" element={isLive ? unavailable : <Write />} />
-            <Route path="write/:menuId" element={isLive ? unavailable : <Write />} />
-            <Route path="reviews/:reviewId/edit" element={isLive ? unavailable : <Write />} />
+            <Route path="login" element={hasLiveReviews ? <AccountLogin /> : isLive ? unavailable : <Login />} />
+            <Route path="signup" element={hasLiveReviews ? <AccountLogin signingUp /> : unavailable} />
+            <Route path="reset-password" element={hasLiveReviews ? <AccountPassword /> : unavailable} />
+            <Route path="account/password" element={hasLiveReviews ? <AccountPassword update /> : unavailable} />
+            <Route path="write" element={write} />
+            <Route path="write/:menuId" element={write} />
+            <Route path="reviews/:reviewId/edit" element={write} />
+            <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
             <Route path="owner" element={isLive ? unavailable : <Owner />} />
             <Route path="admin" element={isLive ? unavailable : <Admin />} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>
       </ToastProvider>
+      </AccountProvider>
     </SessionProvider>
   )
 }

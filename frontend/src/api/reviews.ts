@@ -1,0 +1,124 @@
+import { createClient } from '@supabase/supabase-js'
+import type { Id, MenuReview } from '../types'
+import type { MenuReviewInput } from './types'
+import { request, RequestError } from './request'
+
+const {
+  VITE_HANIP_API_BASE: base,
+  VITE_HANIP_REVIEWS_ENABLED: enabled,
+  VITE_SUPABASE_URL: url,
+  VITE_SUPABASE_PUBLISHABLE_KEY: key,
+} = import.meta.env
+
+export const auth = enabled === 'true' && base && url && key
+  ? createClient(url, key, { auth: { storageKey: 'hanip-auth-v1' } })
+  : null
+export const hasLiveReviews = Boolean(auth)
+
+export interface Member {
+  user_id: string
+  nickname: string
+  school_verified: boolean
+  writing_enabled: boolean
+}
+
+interface ReviewRow {
+  id: string
+  menu_id: string
+  nickname: string
+  overall_score: number
+  taste_score: number | null
+  value_score: number | null
+  portion_score: number | null
+  comment: string | null
+  sponsored: boolean
+  price_at_write: number | null
+  is_edited: boolean
+  owned_by_me: boolean
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+  restorable_until: string | null
+}
+
+interface ReviewPage {
+  data: ReviewRow[]
+  meta: { page: number; page_size: number; total: number }
+}
+
+function fromRow(row: ReviewRow): MenuReview {
+  const id = Number(row.id)
+  const menuId = Number(row.menu_id)
+  if (![id, menuId].every((value) => Number.isSafeInteger(value) && value > 0)) {
+    throw new Error('지원하지 않는 리뷰 식별자예요.')
+  }
+  return {
+    id, menuId, reviewType: 'menu', author: { nickname: row.nickname },
+    overallScore: row.overall_score, tasteScore: row.taste_score ?? undefined,
+    valueScore: row.value_score ?? undefined, portionScore: row.portion_score ?? undefined,
+    comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored, priceAtWrite: row.price_at_write,
+    edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
+    restorableUntil: row.restorable_until ?? undefined, status: row.deleted_at ? 'deleted' : 'public',
+  }
+}
+
+function call<T>(path: string, token?: string, method = 'GET', body?: object) {
+  const headers = new Headers()
+  if (token) headers.set('authorization', `Bearer ${token}`)
+  if (body !== undefined) headers.set('content-type', 'application/json')
+  return request<T>(base, path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+}
+
+async function token(required: boolean) {
+  const session = await auth?.auth.getSession()
+  const value = session?.data.session?.access_token
+  if (!value && required) throw new Error('로그인해 주세요.')
+  return value
+}
+
+async function list(path: string, signedIn: boolean) {
+  let access = await token(signedIn)
+  const items: MenuReview[] = []
+  for (let page = 1; ; page++) {
+    const url = `${path}?page=${page}&page_size=100`
+    const result = await call<ReviewPage>(url, access).catch((error: unknown) => {
+      if (signedIn || !access || !(error instanceof RequestError) || error.status !== 401) throw error
+      access = undefined
+      return call<ReviewPage>(url)
+    })
+    items.push(...result.data.map(fromRow))
+    if (!result.data.length || result.meta.page * result.meta.page_size >= result.meta.total) return items
+  }
+}
+
+function input(body: MenuReviewInput) {
+  return {
+    overall_score: body.overallScore, taste_score: body.tasteScore ?? null, value_score: body.valueScore ?? null,
+    portion_score: body.portionScore ?? null, comment: body.comment ?? null, sponsored: body.sponsored,
+  }
+}
+
+export const reviewsApi = {
+  me: async (access: string) => (await call<{ data: Member }>('/me', access)).data,
+  listForMenu: (id: Id) => list(`/menus/${id}/reviews`, false),
+  listMine: () => list('/me/reviews', true),
+  async getMine(id: Id) {
+    return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
+  },
+  async create(id: Id, body: MenuReviewInput) {
+    return fromRow((await call<{ data: ReviewRow }>('/reviews', await token(true), 'POST', {
+      ...input(body), menu_id: String(id),
+    })).data)
+  },
+  async update(review: MenuReview, body: MenuReviewInput) {
+    return fromRow((await call<{ data: ReviewRow }>(`/reviews/${review.id}`, await token(true), 'PATCH', {
+      ...input(body), expected_updated_at: review.updatedAt,
+    })).data)
+  },
+  async remove(id: Id) {
+    await call<void>(`/reviews/${id}`, await token(true), 'DELETE')
+  },
+  async restore(id: Id) {
+    await call<{ data: ReviewRow }>(`/reviews/${id}/restore`, await token(true), 'POST')
+  },
+}
