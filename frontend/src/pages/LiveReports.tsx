@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hasLiveManagement } from '../api/management'
+import { hasLiveReviewMedia } from '../api/reviews'
 import { moderationActions, moderationApi, reportReasons, type Action } from '../api/moderation'
 import { ReviewItem } from '../components/ReviewItem'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
@@ -72,6 +73,7 @@ function ReportQueue() {
         <Link className="inline-link" to="/admin/service-seasons">학기·방학 운영 기간 →</Link>
         <Link className="inline-link" to="/admin/categories/menu-types">메뉴 종류 관리 →</Link>
         <Link className="inline-link" to="/owner?tab=managers">가게 사장 계정 연결 →</Link>
+        {hasLiveReviewMedia && <Link className="inline-link" to="/admin/corrections">정정 제보 검토 →</Link>}
       </div>}
       <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />

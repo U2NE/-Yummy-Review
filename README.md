@@ -72,3 +72,5 @@ API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 �
 [답글 신고 마이그레이션](supabase/migrations/20261211004000_hanip_reply_reports.sql)을 적용하면 로그인한 회원이 사장 답글을 신고할 수 있습니다. 관리자는 신고 당시 답글과 신고 사유를 확인하고 해당 답글을 처리합니다. 답글 신고는 리뷰 공개 상태나 평점에 영향을 주지 않습니다.
 
 [리뷰 사진 마이그레이션](supabase/migrations/20261211005000_hanip_review_media.sql)을 적용하고 `backend`에서 `npm ci`를 실행합니다. 백엔드에 `SUPABASE_SECRET_KEY`와 `HANIP_REVIEW_MEDIA_ENABLED=true`를, 프런트에 `VITE_HANIP_REVIEW_MEDIA_ENABLED=true`를 설정하면 사진을 첨부할 수 있습니다. 서버는 JPEG·PNG·WebP를 장당 10MB까지 받아 메타데이터를 제거한 WebP로 비공개 저장소에 저장합니다. 메뉴 초안과 리뷰에 최대 5장까지 첨부할 수 있고, 게시물의 공개 상태와 요청자 권한에 따라 단기 사진 URL을 발급합니다. 첨부하지 않은 사진은 24시간이 지나면 백엔드에서 정리합니다.
+
+[정정 제보 마이그레이션](supabase/migrations/20261211006000_hanip_corrections.sql)을 적용하면 학교 인증 회원이 메뉴 가격·이름·제공량·판매 상태와 가게 이름·주소·대표 전화·도보 시간을 제보할 수 있습니다. 근거 사진은 제출자와 담당 관리자만 열 수 있습니다. 가게 담당자가 72시간 안에 반영하거나 반려할 수 있고, 기한을 넘겼거나 등록값이 달라지면 서비스 관리자가 처리합니다. 가격 반영은 가격 이력과 함께 기록됩니다.

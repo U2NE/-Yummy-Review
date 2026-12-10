@@ -152,9 +152,9 @@ export const reviewsApi = {
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
   },
-  async uploadPhoto(file: File) {
+  async uploadPhoto(file: File, purpose: 'review' | 'evidence') {
     const access = await token(true)
-    return (await request<{ data: ReviewPhoto }>(base, '/review-media', {
+    return (await request<{ data: ReviewPhoto }>(base, purpose === 'evidence' ? '/correction-evidence' : '/review-media', {
       method: 'POST', body: file,
       headers: { authorization: `Bearer ${access}`, 'content-type': file.type, 'x-hanip-photo-rights': 'confirmed' },
     })).data

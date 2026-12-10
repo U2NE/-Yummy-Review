@@ -12,7 +12,7 @@ import Owner from './pages/Owner'
 import Admin from './pages/Admin'
 import { isLive } from './api'
 import { ErrorBox } from './components/feedback'
-import { hasLiveAuth, hasLiveReviews } from './api/reviews'
+import { hasLiveAuth, hasLiveReviewMedia, hasLiveReviews } from './api/reviews'
 import { AccountProvider, RequireMember } from './lib/account'
 import AccountLogin from './pages/AccountLogin'
 import AccountPassword from './pages/AccountPassword'
@@ -26,6 +26,7 @@ import AdminSeasons from './pages/AdminSeasons'
 import AdminMenuTypes from './pages/AdminMenuTypes'
 import NewRestaurantReview from './pages/RestaurantReviewForm'
 import { AdminRestaurantRequests, MyRestaurantRequests, NewRestaurantRequest } from './pages/RestaurantRequests'
+import { AdminCorrections, MyCorrections } from './pages/LiveCorrections'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="reviews/:reviewId/edit" element={edit} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
             <Route path="me/drafts" element={hasLiveReviews ? <RequireMember><MyDrafts /></RequireMember> : unavailable} />
+            <Route path="me/corrections" element={hasLiveReviewMedia ? <RequireMember><MyCorrections /></RequireMember> : unavailable} />
             <Route path="restaurant-requests/new" element={hasLiveReviews ? <RequireMember school><NewRestaurantRequest /></RequireMember> : unavailable} />
             <Route path="me/restaurant-requests" element={hasLiveReviews ? <RequireMember><MyRestaurantRequests /></RequireMember> : unavailable} />
             <Route path="me/reports" element={hasLiveModeration ? <RequireMember><MyReports /></RequireMember> : unavailable} />
@@ -59,6 +61,7 @@ export default function App() {
             <Route path="admin/service-seasons" element={hasLiveManagement ? <RequireMember><AdminSeasons /></RequireMember> : unavailable} />
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
+            <Route path="admin/corrections" element={hasLiveManagement && hasLiveReviewMedia ? <RequireMember><AdminCorrections /></RequireMember> : unavailable} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

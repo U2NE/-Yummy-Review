@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { reviewsApi } from '../api/reviews'
+import { hasLiveReviewMedia, reviewsApi } from '../api/reviews'
 import { hasLiveManagement } from '../api/management'
 import { Breadcrumbs, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
@@ -23,6 +23,7 @@ export default function MyReviews() {
       <div className="tagrow">
         <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
         <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
+        {hasLiveReviewMedia && <Link className="inline-link" to="/me/corrections">내 정정 제보 →</Link>}
       </div>
       {hasLiveManagement && member && <details className="panel">
         <summary>가게 관리 권한을 받을 때 사용하는 계정 ID</summary>

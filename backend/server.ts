@@ -9,6 +9,7 @@ import { createModeration } from './moderation.ts'
 import { createHoursManagement } from './hours.ts'
 import { createRestaurantRequests } from './restaurant-requests.ts'
 import { createReviewMedia } from './review-media.ts'
+import { createCorrections } from './corrections.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -23,6 +24,7 @@ const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? 
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 const restaurantRequests = reviews && createRestaurantRequests(db, catalog)
+const corrections = reviews && createCorrections(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
 const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && serverKey
   ? createReviewMedia(db, createSupabase(SUPABASE_URL, serverKey, serverKey)) : undefined
@@ -77,8 +79,8 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { data: { ...member, ...access } })
     }
     if (reviews) {
-      if (reviewMedia && resource === 'review-media' && method === 'POST' && !id) {
-        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request)) })
+      if (reviewMedia && (resource === 'review-media' || resource === 'correction-evidence') && method === 'POST' && !id) {
+        return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request), resource === 'correction-evidence') })
       }
       if (resource === 'me' && id === 'drafts') {
         const token = accessToken(request)
@@ -122,6 +124,14 @@ const server = createServer(async (request, response) => {
         }
       }
     }
+    if (corrections) {
+      if (resource === 'corrections' && !id && method === 'POST') {
+        return send(response, 201, { data: await corrections.submit(await readJson(request), accessToken(request)) })
+      }
+      if (id === 'corrections' && !child && method === 'GET' && (resource === 'me' || resource === 'admin')) {
+        return send(response, 200, await corrections.list(resource === 'me' ? 'mine' : 'admin', null, url.searchParams, accessToken(request)))
+      }
+    }
     if (management && resource === 'owner' && id === 'restaurants' && method === 'GET') {
       const token = accessToken(request)
       if (!child) {
@@ -136,6 +146,14 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (corrections && id === 'restaurants' && extra === 'corrections' && method === 'GET') {
+        return send(response, 200, await corrections.list('owner', readId(child), url.searchParams, token))
+      }
+      if (corrections && id === 'corrections' && extra === 'resolve' && method === 'POST') {
+        const data = await corrections.resolve(readId(child), await readJson(request), token)
+        catalog.invalidate()
+        return send(response, 200, { data })
+      }
       if (id === 'restaurants' && extra === 'status' && method === 'PUT') {
         const restaurantId = readId(child)
         await management.setClosed(restaurantId, await readJson(request), token)

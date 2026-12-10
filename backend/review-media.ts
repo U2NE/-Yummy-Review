@@ -50,7 +50,7 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
 
   return {
     cleanup,
-    async upload(request: IncomingMessage, token: string | undefined) {
+    async upload(request: IncomingMessage, token: string | undefined, evidence = false) {
       const format = imageTypes.get(request.headers['content-type'] ?? '')
       if (!format) throw new ApiError(415, 'INVALID_PHOTO', 'JPEG, PNG 또는 WebP 사진만 올릴 수 있어요.')
       if (Number(request.headers['content-length']) > maxBytes) {
@@ -59,7 +59,7 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
       if (uploads >= 3) throw new ApiError(429, 'MEDIA_RATE_LIMIT', '잠시 뒤에 사진을 다시 올려 주세요.')
       uploads++
       try {
-        const id = await db.rpc<string>('hanip_begin_review_media', {
+        const id = await db.rpc<string>(evidence ? 'hanip_begin_evidence_media' : 'hanip_begin_review_media', {
           p_rights_confirmed: request.headers['x-hanip-photo-rights'] === 'confirmed',
         }, token)
         const bytes = await normalizeReviewPhoto(await readPhoto(request), format)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
-import { hasLiveReviews } from '../api/reviews'
+import { hasLiveReviewMedia, hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
@@ -9,7 +9,7 @@ import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
-import { CorrectionDialog } from '../components/CorrectionDialog'
+import { CorrectionDialog, LiveCorrectionDialog } from '../components/CorrectionDialog'
 
 export default function MenuPage() {
   const id = Number(useParams().id)
@@ -134,8 +134,8 @@ export default function MenuPage() {
               공개된 리뷰만 집계합니다.
               {(!isLive || hasLiveReviews) && <><br />같은 회원이 여러 번 리뷰할 수 있어 리뷰 수가 평가 인원보다 많을 수 있어요.</>}
             </div>
-            {!isLive && <div className="line" />}
-            {!isLive && <button className="inline-link" onClick={() => setCorrection(true)}>
+            {(!isLive || hasLiveReviewMedia) && <div className="line" />}
+            {(!isLive || hasLiveReviewMedia) && <button className="inline-link" onClick={() => setCorrection(true)}>
               가격이나 메뉴 정보가 다른가요? →
             </button>}
           </div>
@@ -157,7 +157,9 @@ export default function MenuPage() {
           </div>
         </aside>
       </div>
-      <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ menuId: m.id }} />
+      {!isLive && <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ menuId: m.id }} />}
+      {hasLiveReviewMedia && <LiveCorrectionDialog key={m.id} open={correction} onClose={() => setCorrection(false)}
+        target={{ menuId: m.id }} values={{ price_krw: m.priceKrw, name: m.name, portion: m.portion, sale_status: m.saleStatus }} />}
     </div>
   )
 }

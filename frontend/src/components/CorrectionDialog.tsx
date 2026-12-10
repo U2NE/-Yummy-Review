@@ -1,13 +1,84 @@
 import { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { api, type NewCorrection } from '../api'
-import type { Id } from '../types'
+import type { Id, ReviewPhoto } from '../types'
 import { Dialog, useToast } from './feedback'
+import { useAccount } from '../lib/account'
+import { correctionsApi, menuCorrectionFields, restaurantCorrectionFields, type CorrectionField, type CorrectionValue } from '../api/corrections'
+import { ReviewPhotoInput } from './ReviewPhotoInput'
 
 const fields: Array<[NewCorrection['field'], string]> = [
   ['price', '가격이 달라요'],
   ['hours', '영업시간이 달라요'],
   ['menu_info', '메뉴 정보가 달라요'],
 ]
+
+export function LiveCorrectionDialog({ open, onClose, target, values }: {
+  open: boolean; onClose: () => void; target: { restaurantId?: Id; menuId?: Id };
+  values: Partial<Record<CorrectionField, CorrectionValue>>
+}) {
+  const { member, signedIn } = useAccount()
+  const location = useLocation()
+  const choices = target.menuId ? menuCorrectionFields : restaurantCorrectionFields
+  const [field, setField] = useState<CorrectionField>(choices[0][0])
+  const [value, setValue] = useState('')
+  const [photos, setPhotos] = useState<ReviewPhoto[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const toast = useToast()
+  const numeric = field === 'price_krw' || field === 'walk_minutes'
+  const current = values[field]
+  const canSubmit = member?.school_verified && member?.writing_enabled
+
+  async function submit() {
+    if (!canSubmit || uploading || busy || !value.trim() || !photos.length) return
+    setBusy(true)
+    setError('')
+    try {
+      await correctionsApi.submit(target, field, numeric ? Number(value) : value.trim(), photos.map(({ id }) => id))
+      setValue('')
+      setPhotos([])
+      toast('정정 제보를 접수했어요. 내 제보에서 처리 결과를 확인할 수 있어요.')
+      onClose()
+    } catch (problem) {
+      setError((problem as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <Dialog open={open} onClose={onClose}>
+    <h2>정보 정정 제보</h2>
+    {!signedIn && <Link to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>로그인 후 제보하기 →</Link>}
+    {signedIn && !canSubmit && <p>학교 이메일을 인증한 회원이 정정 제보를 보낼 수 있어요.</p>}
+    {canSubmit && <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <fieldset disabled={busy}>
+        <div className="field"><label htmlFor="correction-field">정정할 항목</label>
+          <select id="correction-field" value={field} disabled={uploading} onChange={(event) => {
+            setField(event.target.value as CorrectionField); setValue(''); setError('')
+          }}>
+            {choices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </div>
+        <p>등록 내용 · {current == null ? '등록된 값 없음' : field === 'sale_status'
+          ? current === 'on_sale' ? '판매 중' : '판매 종료' : current}</p>
+        <div className="field"><label htmlFor="correction-proposal">제안 내용</label>
+          {field === 'sale_status' ? <select id="correction-proposal" value={value} required onChange={(event) => setValue(event.target.value)}>
+            <option value="">판매 상태 선택</option><option value="on_sale">판매 중</option><option value="discontinued">판매 종료</option>
+          </select> : <input id="correction-proposal" type={numeric ? 'number' : 'text'} min={0} step={1}
+            max={field === 'walk_minutes' ? 180 : 2147483647}
+            maxLength={field === 'address' ? 300 : field === 'phone' ? 32 : field === 'portion' ? 80 : 160}
+            value={value} required onChange={(event) => setValue(event.target.value)} />}
+        </div>
+        <p>가격표나 영수증처럼 변경을 확인할 수 있는 사진을 첨부해 주세요. 사진은 담당 관리자에게만 전달돼요.</p>
+        <ReviewPhotoInput photos={photos} uploading={uploading} purpose="evidence" onChange={setPhotos} onUploading={setUploading} />
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <button className="btn wide" disabled={busy || uploading || !value.trim() || !photos.length}>제보 보내기</button>
+    </form>}
+  </Dialog>
+}
 
 /** W-04 정정 제보. 대상은 가게 또는 메뉴 중 하나. */
 export function CorrectionDialog({ open, onClose, target }: { open: boolean; onClose: () => void; target: { restaurantId?: Id; menuId?: Id } }) {

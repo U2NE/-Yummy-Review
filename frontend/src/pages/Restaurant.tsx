@@ -6,9 +6,9 @@ import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
-import { CorrectionDialog } from '../components/CorrectionDialog'
+import { CorrectionDialog, LiveCorrectionDialog } from '../components/CorrectionDialog'
 import type { Restaurant, RestaurantHours } from '../types'
-import { hasLiveReviews } from '../api/reviews'
+import { hasLiveReviewMedia, hasLiveReviews } from '../api/reviews'
 import { hasLiveModeration } from '../api/moderation'
 import { useAccount } from '../lib/account'
 
@@ -245,14 +245,16 @@ export default function RestaurantPage() {
             <div className="map" aria-label="가게 위치를 표시한 약도">
               <span>⌖ {r.name}</span>
             </div>
-            {!isLive && <div className="line" />}
-            {!isLive && <button className="inline-link" onClick={() => setCorrection(true)}>
+            {(!isLive || hasLiveReviewMedia) && <div className="line" />}
+            {(!isLive || hasLiveReviewMedia) && <button className="inline-link" onClick={() => setCorrection(true)}>
               정보가 달라요 · 정정 제보 →
             </button>}
           </div>
         </aside>
       </div>
-      <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ restaurantId: r.id }} />
+      {!isLive && <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ restaurantId: r.id }} />}
+      {hasLiveReviewMedia && <LiveCorrectionDialog key={r.id} open={correction} onClose={() => setCorrection(false)}
+        target={{ restaurantId: r.id }} values={{ name: r.name, address: r.address, phone: r.phone, walk_minutes: r.walkMinutes }} />}
     </div>
   )
 }

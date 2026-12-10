@@ -11,7 +11,7 @@ interface Access {
 interface Operations {
   menu_id: string
   sale_status: SaleStatus
-  price_verified_at: string
+  price_verified_at: string | null
   soldout_on: string | null
 }
 

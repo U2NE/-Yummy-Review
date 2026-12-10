@@ -2,8 +2,9 @@ import { useId, useState } from 'react'
 import { reviewsApi } from '../api/reviews'
 import type { ReviewPhoto } from '../types'
 
-export function ReviewPhotoInput({ photos, uploading, onChange, onUploading }: {
+export function ReviewPhotoInput({ photos, uploading, onChange, onUploading, purpose = 'review' }: {
   photos: ReviewPhoto[]; uploading: boolean; onChange: (value: ReviewPhoto[]) => void; onUploading: (value: boolean) => void
+  purpose?: 'review' | 'evidence'
 }) {
   const inputId = useId()
   const [rights, setRights] = useState(false)
@@ -21,7 +22,7 @@ export function ReviewPhotoInput({ photos, uploading, onChange, onUploading }: {
     try {
       for (const file of files) {
         if (file.size > 10 * 1024 * 1024) throw new Error('사진은 한 장당 10MB까지 올릴 수 있어요.')
-        next.push(await reviewsApi.uploadPhoto(file))
+        next.push(await reviewsApi.uploadPhoto(file, purpose))
       }
     } catch (problem) {
       setError((problem as Error).message)
@@ -32,7 +33,7 @@ export function ReviewPhotoInput({ photos, uploading, onChange, onUploading }: {
   }
 
   return <div className="field">
-    <label htmlFor={inputId}>리뷰 사진 <small>선택 · {photos.length}/5장</small></label>
+    <label htmlFor={inputId}>{purpose === 'evidence' ? '근거 사진' : '리뷰 사진'} <small>{photos.length}/5장</small></label>
     <label className="checkline">
       <input type="checkbox" checked={rights} disabled={uploading} onChange={(event) => setRights(event.target.checked)} />
       직접 찍었거나 올릴 권한이 있는 사진이에요.
