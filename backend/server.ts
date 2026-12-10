@@ -277,6 +277,14 @@ const server = createServer(async (request, response) => {
       }
     }
     if (moderation) {
+      if (resource === 'admin' && id === 'rating-holds' && !child && method === 'GET') {
+        return send(response, 200, await moderation.ratingHolds(url.searchParams, accessToken(request)))
+      }
+      if (resource === 'admin' && id === 'reviews' && child && extra === 'rating-hold' && method === 'POST') {
+        const token = accessToken(request)
+        const data = await moderation.setRatingHold(readId(child), await readJson(request), token)
+        return send(response, 200, { data })
+      }
       if (method === 'POST' && resource === 'reports' && !id) {
         const token = accessToken(request)
         return send(response, 201, { data: await moderation.report(await readJson(request), token) })

@@ -154,6 +154,7 @@ interface ReviewBase {
   restorableUntil?: IsoDateTime
   moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
   decisionReason?: string
+  ratingHold?: boolean
   photoAssets?: ReviewPhoto[]
 }
 

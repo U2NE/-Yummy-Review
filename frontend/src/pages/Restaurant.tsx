@@ -200,6 +200,7 @@ export default function RestaurantPage() {
                 onChanged={() => { reviews.reload(); info.reload() }}
                 onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe
                   ? () => { reviews.reload(); info.reload() } : undefined}
+                canReviewRating={hasLiveModeration && member?.is_server_admin}
                 onReplyReported={hasLiveModeration && member?.writing_enabled ? reviews.reload : undefined} />)}
             </>
           )}

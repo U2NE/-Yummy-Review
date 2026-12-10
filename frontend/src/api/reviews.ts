@@ -50,6 +50,7 @@ export interface ReviewRow {
   restorable_until: string | null
   moderation_status?: MenuReview['moderationStatus']
   decision_reason?: string | null
+  rating_hold?: boolean
   photo_assets?: ReviewPhoto[]
 }
 
@@ -90,6 +91,7 @@ export function fromRow(row: ReviewRow): Review {
     edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
     restorableUntil: row.restorable_until ?? undefined, moderationStatus: row.moderation_status,
     decisionReason: row.decision_reason ?? undefined,
+    ratingHold: row.rating_hold,
     status: row.deleted_at || row.moderation_status === 'removed' ? 'deleted'
       : row.moderation_status && row.moderation_status !== 'published' ? 'hidden' : 'public',
     reply: row.reply ? { authorName: '가게 관리자', body: row.reply.body, createdAt: row.reply.created_at,

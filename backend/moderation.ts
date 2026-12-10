@@ -17,6 +17,20 @@ export function createModeration(db: Supabase) {
     mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_report_outcomes', params, token),
     replyQueue: (params: URLSearchParams, token: string | undefined) => list('hanip_reply_report_queue', params, token),
     myReplyReports: (params: URLSearchParams, token: string | undefined) => list('hanip_my_reply_reports', params, token),
+    async ratingHolds(params: URLSearchParams, token: string | undefined) {
+      const { page, page_size, offset } = readPage(params)
+      if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
+      const { items, total } = await db.rpc<{ items: object[]; total: number }>('hanip_rating_hold_queue',
+        { p_limit: page_size, p_offset: offset }, token)
+      return { data: items, meta: { page, page_size, total } }
+    },
+    setRatingHold(id: number, input: Record<string, unknown>, token: string | undefined) {
+      const { hold, reason } = input
+      if (typeof hold !== 'boolean' || typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500) {
+        throw new ApiError(422, 'INVALID_INPUT', '집계 상태와 처리 사유를 확인해 주세요.')
+      }
+      return db.rpc('hanip_set_rating_hold', { p_review_id: id, p_hold: hold, p_reason: reason.trim() }, token)
+    },
     detail: (id: number, token: string | undefined) => db.rpc<object>('hanip_review_report_detail', { p_review_id: id }, token),
     report(input: Record<string, unknown>, token: string | undefined) {
       const { review_id: id, reply_review_id: reply, reply_updated_at: updatedAt, reason_code: reason, detail } = input

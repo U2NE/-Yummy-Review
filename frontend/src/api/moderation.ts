@@ -37,7 +37,21 @@ interface ReportDetail {
   history: Array<{ action: Action | 'temp_hide'; reason: string; actor_name: string | null; created_at: string }>
 }
 
+interface RatingHoldRow {
+  review: ReviewRow
+  reason: string
+  held_at: string
+  due_at: string
+  overdue: boolean
+}
+
 export const moderationApi = {
+  async ratingHolds(page: number) {
+    const result = await accountRequest<{ data: RatingHoldRow[]; meta: { total: number; page_size: number } }>(`/admin/rating-holds?page=${page}`)
+    return { ...result, data: result.data.map((row) => ({ ...row, review: fromRow(row.review) })) }
+  },
+  setRatingHold: (id: string, hold: boolean, reason: string) =>
+    accountRequest(`/admin/reviews/${id}/rating-hold`, 'POST', { hold, reason }),
   async report(id: number, reason: Reason, detail: string, replyUpdatedAt?: string) {
     const target = replyUpdatedAt ? { reply_review_id: String(id), reply_updated_at: replyUpdatedAt } : { review_id: String(id) }
     await accountRequest('/reports', 'POST', { ...target, reason_code: reason, detail })

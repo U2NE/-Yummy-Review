@@ -124,6 +124,7 @@ export default function MenuPage() {
           </div>}
           {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reloadReviews}
             onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe ? reloadReviews : undefined}
+            canReviewRating={hasLiveModeration && member?.is_server_admin}
             onReplyReported={hasLiveModeration && member?.writing_enabled ? reloadReviews : undefined} />)}
         </section>
         <aside>

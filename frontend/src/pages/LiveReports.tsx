@@ -79,6 +79,7 @@ function ReportQueue() {
         {hasLiveReviewMedia && <Link className="inline-link" to="/admin/corrections">정정 제보 검토 →</Link>}
       </div>}
       <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>
+      <Link className="inline-link" to="/admin/rating-holds">평점 집계 검토 →</Link>
       {hasLiveReviewMedia && <Link className="inline-link" to="/admin/menu-contributions">메뉴 등록 검토 →</Link>}
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (
@@ -123,7 +124,7 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
       <h2>{row.reply ? '답글 신고' : '리뷰 신고'} {row.reports.length}건
         {!row.reply && row.review.moderationStatus === 'temp_hidden' && <span className="tag yellow">임시 숨김</span>}
       </h2>
-      <ReviewItem review={row.review} />
+      <ReviewItem review={row.review} canReviewRating={row.review.status === 'public'} />
       {row.reply && <blockquote className="notice">{row.reply.body}</blockquote>}
       {row.reports.map((report) => <p key={report.id}>{reasons.get(report.reason_code)} · {dotDateTime(report.created_at)}{report.detail && ` · ${report.detail}`}</p>)}
       {!row.reply && <button className="btn outline" type="button" aria-expanded={showContext} onClick={() => setShowContext(!showContext)}>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { hasLiveReviews, reviewsApi } from '../api/reviews'
 import type { Review } from '../types'
@@ -11,8 +11,8 @@ import { ReportReview } from './ReportReview'
 /**
  * 리뷰 한 건. onChanged를 주면 작성자용 수정·삭제 버튼이 보인다(비밀번호 확인).
  */
-export function ReviewItem({ review, onChanged, onReported, onReplyReported }: {
-  review: Review; onChanged?: () => void; onReported?: () => void; onReplyReported?: () => void
+export function ReviewItem({ review, onChanged, onReported, onReplyReported, canReviewRating }: {
+  review: Review; onChanged?: () => void; onReported?: () => void; onReplyReported?: () => void; canReviewRating?: boolean
 }) {
   const [mode, setMode] = useState<'edit' | 'delete' | null>(null)
   const navigate = useNavigate()
@@ -74,6 +74,8 @@ export function ReviewItem({ review, onChanged, onReported, onReplyReported }: {
         )}
       </div>
       {onReported && <ReportReview id={review.id} onReported={onReported} />}
+      {review.ratingHold && <small className="tag yellow">평점 집계 검토 중</small>}
+      {canReviewRating && <Link className="inline-link" to={`/admin/rating-holds?review=${review.id}`}>평점 집계 검토 →</Link>}
       {review.reply && (
         <div className="notice" style={{ marginTop: 12 }}>
           <b>사장님 답글</b> · {dotDate(review.reply.createdAt)}
