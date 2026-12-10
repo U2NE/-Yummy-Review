@@ -20,6 +20,8 @@ export interface Member {
   nickname: string
   school_verified: boolean
   writing_enabled: boolean
+  is_server_admin?: boolean
+  owner_restaurant_ids?: Id[]
 }
 
 interface ReviewRow {
@@ -74,6 +76,10 @@ async function token(required: boolean) {
   const value = session?.data.session?.access_token
   if (!value && required) throw new Error('로그인해 주세요.')
   return value
+}
+
+export async function accountRequest<T>(path: string, method = 'GET', body?: object) {
+  return call<T>(path, await token(true), method, body)
 }
 
 async function list(path: string, signedIn: boolean) {

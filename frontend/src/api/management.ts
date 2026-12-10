@@ -1,0 +1,44 @@
+import type { Id, Menu, Restaurant } from '../types'
+import { accountRequest, hasLiveReviews } from './reviews'
+
+export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
+
+export const managedStatuses = [
+  ['on_sale', '판매 중'], ['discontinued', '판매 종료'], ['unreleased', '출시 전 비공개'],
+] as const
+
+export const menuCategories = [
+  ['KOREAN', '한식'], ['WESTERN', '양식'], ['CHINESE', '중식'], ['JAPANESE', '일식'],
+  ['SNACK', '분식'], ['PUB', '주점'], ['CAFE', '카페'], ['OTHER', '기타'],
+] as const
+
+interface MenuInput {
+  name: string
+  price_krw: number
+  sale_status: typeof managedStatuses[number][0]
+  soldout_today: boolean
+  cuisine_category?: typeof menuCategories[number][0]
+}
+
+interface PriceChange {
+  old_price: number | null
+  new_price: number
+  changed_at: string
+  actor_name: string
+}
+
+export const managementApi = {
+  async restaurants() {
+    return (await accountRequest<{ data: Restaurant[] }>('/owner/restaurants')).data
+  },
+  async menus(id: Id) {
+    return (await accountRequest<{ data: Menu[] }>(`/owner/restaurants/${id}/menus`)).data
+  },
+  async save(restaurantId: Id, menu: Menu | null, input: MenuInput) {
+    const path = menu ? `/manage/menus/${menu.id}` : `/manage/restaurants/${restaurantId}/menus`
+    await accountRequest(path, menu ? 'PATCH' : 'POST', { ...input, expected_updated_at: menu?.updatedAt })
+  },
+  async history(id: Id) {
+    return (await accountRequest<{ data: PriceChange[] }>(`/manage/menus/${id}/price-history`)).data
+  },
+}

@@ -6,6 +6,7 @@ import { isLive } from '../api'
 import { auth, hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { useToast } from './feedback'
+import { hasLiveManagement } from '../api/management'
 
 // 경로 → 목업의 body[data-screen] 값. home만 밝은 테마, 나머지는 어두운 테마.
 const screenOf = (path: string) => {
@@ -18,7 +19,7 @@ const screenOf = (path: string) => {
 export function Layout() {
   const { pathname } = useLocation()
   const { staff, logout } = useSession()
-  const { signedIn } = useAccount()
+  const { signedIn, member } = useAccount()
   const toast = useToast()
   const navigate = useNavigate()
   const screen = screenOf(pathname)
@@ -43,6 +44,8 @@ export function Layout() {
             </NavLink>
             {!isLive && <NavLink to="/compare/1">메뉴 비교</NavLink>}
             {hasLiveReviews && signedIn && <NavLink to="/me/reviews">내 리뷰</NavLink>}
+            {hasLiveManagement && (member?.is_server_admin || Boolean(member?.owner_restaurant_ids?.length))
+              && <NavLink to="/owner">가게 관리</NavLink>}
             {staff && <NavLink to={staff.role === 'owner' ? '/owner' : '/admin'}>{staff.role === 'owner' ? '가게 관리' : '운영 관리'}</NavLink>}
           </nav>
           <div className="nav-right">

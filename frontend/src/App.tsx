@@ -17,6 +17,8 @@ import { AccountProvider, RequireMember } from './lib/account'
 import AccountLogin from './pages/AccountLogin'
 import AccountPassword from './pages/AccountPassword'
 import MyReviews from './pages/MyReviews'
+import LiveOwner from './pages/LiveOwner'
+import { hasLiveManagement } from './api/management'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -39,7 +41,7 @@ export default function App() {
             <Route path="write/:menuId" element={write} />
             <Route path="reviews/:reviewId/edit" element={write} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
-            <Route path="owner" element={isLive ? unavailable : <Owner />} />
+            <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
             <Route path="admin" element={isLive ? unavailable : <Admin />} />
             <Route path="*" element={<Home />} />
           </Route>

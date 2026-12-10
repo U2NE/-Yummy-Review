@@ -80,6 +80,7 @@ export interface Menu {
   description: string
   priceKrw: number | null
   priceVerifiedAt: IsoDate | null
+  updatedAt?: IsoDateTime
   saleStatus: SaleStatus
   soldOutDates: IsoDate[] // menu_soldouts
   image: string

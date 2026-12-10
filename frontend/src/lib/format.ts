@@ -9,7 +9,12 @@ export const todayKst = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date())
 
 /** '2026-11-05' 또는 ISO 시각 → '2026.11.05' */
-export const dotDate = (iso: string | null) => iso?.slice(0, 10).replaceAll('-', '.') ?? '정보 없음'
+const kstDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' })
+export const dotDate = (iso: string | null) => {
+  if (!iso) return '정보 없음'
+  const date = iso.includes('T') ? kstDate.format(new Date(iso)) : iso
+  return date.replaceAll('-', '.')
+}
 
 /** ISO 시각 → '2026.11.04 14:20' (KST) */
 export const dotDateTime = (iso: string) => {

@@ -1,0 +1,66 @@
+import { ApiError, type Supabase } from './supabase.ts'
+import type { SaleStatus } from '../frontend/src/types.ts'
+
+interface Access {
+  is_server_admin: boolean
+  owner_restaurant_ids: number[]
+}
+
+interface Operations {
+  menu_id: string
+  sale_status: SaleStatus
+  price_verified_at: string
+  soldout_on: string | null
+}
+
+export function createManagement(db: Supabase) {
+  async function access(token: string | undefined): Promise<Access> {
+    const [roles] = await db.rpc<Access[]>('get_my_access', {}, token)
+    return roles ?? { is_server_admin: false, owner_restaurant_ids: [] }
+  }
+
+  return {
+    access,
+    async requireRestaurant(restaurantId: number, token: string | undefined) {
+      const roles = await access(token)
+      if (!roles.is_server_admin && !roles.owner_restaurant_ids.includes(restaurantId)) {
+        throw new ApiError(403, 'FORBIDDEN', '이 가게를 관리할 권한이 없어요.')
+      }
+    },
+    async operations(ids: number[], token?: string) {
+      const result = new Map<number, Operations>()
+      for (let start = 0; start < ids.length; start += 100) {
+        const rows = await db.rpc<Operations[]>('hanip_menu_operations', { p_menu_ids: ids.slice(start, start + 100) }, token)
+        for (const row of rows) result.set(Number(row.menu_id), row)
+      }
+      return result
+    },
+    async save(restaurantId: number | null, menuId: number | null, input: Record<string, unknown>, token: string | undefined) {
+      const { name, price_krw: price, sale_status: saleStatus, soldout_today: soldout,
+        expected_updated_at: updatedAt, cuisine_category: category } = input
+      if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 160
+        || typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 2_147_483_647
+        || (saleStatus !== 'on_sale' && saleStatus !== 'discontinued' && saleStatus !== 'unreleased')
+        || typeof soldout !== 'boolean' || (soldout && saleStatus !== 'on_sale')
+        || (menuId !== null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))
+        || (category !== undefined && (typeof category !== 'string'
+          || !['KOREAN', 'WESTERN', 'CHINESE', 'JAPANESE', 'SNACK', 'PUB', 'CAFE', 'OTHER'].includes(category)))) {
+        throw new ApiError(422, 'INVALID_INPUT', '메뉴 이름, 가격과 판매 상태를 확인해 주세요.')
+      }
+      return db.rpc<object>('hanip_save_menu', {
+        p_restaurant_id: restaurantId, p_menu_id: menuId, p_expected_updated_at: updatedAt ?? null,
+        p_name: name.trim(), p_price: price, p_sale_status: saleStatus, p_soldout_today: soldout, p_category: category ?? null,
+      }, token)
+    },
+    async history(id: number, token: string | undefined) {
+      const rows: unknown[] = []
+      for (let offset = 0; ; offset += 100) {
+        const page = await db.rpc<unknown[]>('hanip_menu_price_history', { p_menu_id: id, p_limit: 100, p_offset: offset }, token)
+        rows.push(...page)
+        if (page.length < 100) return rows
+      }
+    },
+  }
+}
+
+export type Management = ReturnType<typeof createManagement>

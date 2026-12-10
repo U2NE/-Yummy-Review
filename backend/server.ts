@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createCatalog, readId } from './catalog.ts'
 import { ApiError, createSupabase } from './supabase.ts'
 import { accessToken, createReviews, readJson } from './reviews.ts'
+import { createManagement } from './management.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -11,7 +12,8 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 
 const db = createSupabase(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
 const reviews = process.env.HANIP_REVIEWS_ENABLED === 'true' ? createReviews(db) : undefined
-const catalog = createCatalog(db, reviews)
+const management = process.env.HANIP_MANAGEMENT_ENABLED === 'true' ? createManagement(db) : undefined
+const catalog = createCatalog(db, reviews, management)
 
 function send(response: ServerResponse, status: number, payload: object) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -22,15 +24,19 @@ const server = createServer(async (request, response) => {
   const requestId = randomUUID()
   try {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    const [, api, version, resource, id, child, extra] = url.pathname.split('/')
+    const [, api, version, resource, id, child, extra, overflow] = url.pathname.split('/')
     const method = request.method
-    if (api !== 'api' || version !== 'v1' || extra !== undefined) {
+    if (api !== 'api' || version !== 'v1' || overflow !== undefined
+      || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
     if (reviews) {
       if (method === 'GET' && resource === 'me') {
         const token = accessToken(request)
-        if (!id) return send(response, 200, { data: await reviews.me(token) })
+        if (!id) {
+          const [member, access] = await Promise.all([reviews.me(token), management?.access(token)])
+          return send(response, 200, { data: { ...member, ...access } })
+        }
         if (id === 'reviews' && !child) return send(response, 200, await reviews.list(null, url.searchParams, token))
         if (id === 'reviews' && child) return send(response, 200, { data: await reviews.get(readId(child), token) })
       }
@@ -52,6 +58,34 @@ const server = createServer(async (request, response) => {
           return send(response, 200, { data: await reviews.setDeleted(readId(id), false, token) })
         }
       }
+    }
+    if (management && resource === 'owner' && id === 'restaurants' && method === 'GET') {
+      const token = accessToken(request)
+      if (!child) {
+        const access = await management.access(token)
+        return send(response, 200, { data: await catalog.managedRestaurants(access.owner_restaurant_ids, access.is_server_admin) })
+      }
+      if (extra === 'menus') {
+        const restaurantId = readId(child)
+        await management.requireRestaurant(restaurantId, token)
+        return send(response, 200, { data: await catalog.managedMenus(restaurantId, token) })
+      }
+    }
+    if (management && resource === 'manage' && child && extra !== undefined) {
+      const token = accessToken(request)
+      if (method === 'POST' && id === 'restaurants' && extra === 'menus') {
+        const result = await management.save(readId(child), null, await readJson(request), token)
+        catalog.invalidate()
+        return send(response, 201, { data: result })
+      }
+      if (method === 'GET' && id === 'menus' && extra === 'price-history') {
+        return send(response, 200, { data: await management.history(readId(child), token) })
+      }
+    }
+    if (management && resource === 'manage' && method === 'PATCH' && id === 'menus' && child && extra === undefined) {
+      const result = await management.save(null, readId(child), await readJson(request), accessToken(request))
+      catalog.invalidate()
+      return send(response, 200, { data: result })
     }
     if (method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 요청 방식이에요.')
     if (resource === 'health' && !id) return send(response, 200, { data: { status: 'ok' } })

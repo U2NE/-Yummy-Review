@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { managementApi, managedStatuses, menuCategories } from '../api/management'
+import { ErrorBox, Loading, useToast } from '../components/feedback'
+import { Breadcrumbs } from '../components/ui'
+import { useAsync } from '../lib/useAsync'
+import { dotDate, dotDateTime, money, todayKst } from '../lib/format'
+import type { Id, Menu, Restaurant } from '../types'
+
+export default function LiveOwner() {
+  const restaurants = useAsync(managementApi.restaurants, [])
+  const [selected, setSelected] = useState<Id | null>(null)
+  if (restaurants.error) return <ErrorBox error={restaurants.error} />
+  if (!restaurants.data) return <Loading />
+  const restaurant = restaurants.data.find((item) => item.id === selected) ?? restaurants.data[0]
+
+  return (
+    <div className="wrap page">
+      <Breadcrumbs items={[{ label: '가게 관리' }]} />
+      <div className="management-head">
+        <h1>가게 관리</h1>
+        {restaurant && restaurants.data.length > 1 && (
+          <label>가게 <select value={restaurant.id} onChange={(event) => setSelected(Number(event.target.value))}>
+            {restaurants.data.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+        )}
+      </div>
+      {restaurant
+        ? <OwnerMenus key={restaurant.id} restaurant={restaurant} />
+        : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
+    </div>
+  )
+}
+
+function OwnerMenus({ restaurant }: { restaurant: Restaurant }) {
+  const menus = useAsync(() => managementApi.menus(restaurant.id), [restaurant.id])
+  const [target, setTarget] = useState<Id | 'new' | null>(null)
+  const selected = target === 'new' ? null : menus.data?.find((menu) => menu.id === target)
+
+  return (
+    <div className="manage-layout">
+      <div className="panel table-panel">
+        <div className="mini-head">
+          <div>
+            <h2>{restaurant.name} 메뉴</h2>
+            <Link to={`/restaurants/${restaurant.id}`}>손님 화면 보기 →</Link>
+          </div>
+          <button className="btn small ink" onClick={() => setTarget('new')}>메뉴 추가</button>
+        </div>
+        {menus.error && <p role="alert">{menus.error.message}{' '}<button className="text-btn" onClick={menus.reload}>다시 시도</button></p>}
+        {!menus.data && !menus.error && <Loading />}
+        {menus.data?.length === 0 && <p>등록된 메뉴가 없어요.</p>}
+        {menus.data?.map((menu) => (
+          <div className="menu-row" key={menu.id}>
+            {menu.image && <img src={menu.image} alt={menu.name} />}
+            <div className="row-info">
+              <h3>{menu.name}</h3>
+              <p>{money(menu.priceKrw)} · {managedStatuses.find(([value]) => value === menu.saleStatus)?.[1]}
+                {menu.soldOutDates.includes(todayKst()) && ' · 오늘 품절'}</p>
+              <small>가격 확인일 {dotDate(menu.priceVerifiedAt)}</small>
+            </div>
+            <button className="btn outline" onClick={() => setTarget(menu.id)}>수정</button>
+          </div>
+        ))}
+      </div>
+      {(target === 'new' || selected) && (
+        <MenuEditor key={selected ? `${selected.id}:${selected.updatedAt}` : 'new'} restaurantId={restaurant.id}
+          menu={selected ?? null} onCancel={() => setTarget(null)} onSaved={() => { setTarget(null); menus.reload() }} />
+      )}
+    </div>
+  )
+}
+
+function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: Id; menu: Menu | null; onCancel: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(menu?.name ?? '')
+  const [price, setPrice] = useState(menu?.priceKrw?.toString() ?? '')
+  const [status, setStatus] = useState<typeof managedStatuses[number][0]>(
+    menu?.saleStatus === 'discontinued' || menu?.saleStatus === 'unreleased' ? menu.saleStatus : 'on_sale',
+  )
+  const [category, setCategory] = useState<typeof menuCategories[number][0]>('OTHER')
+  const [soldout, setSoldout] = useState(() => menu?.soldOutDates.includes(todayKst()) ?? false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const toast = useToast()
+  const history = useAsync(() => menu ? managementApi.history(menu.id) : Promise.resolve([]), [menu?.id])
+
+  async function submit() {
+    if (busy || !price || !name.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await managementApi.save(restaurantId, menu, {
+        name: name.trim(), price_krw: Number(price), sale_status: status,
+        soldout_today: status === 'on_sale' && soldout, cuisine_category: menu ? undefined : category,
+      })
+      toast(menu ? '변경 내용을 저장했어요.' : '메뉴를 추가했어요.')
+      onSaved()
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h2>{menu ? '메뉴 수정' : '메뉴 추가'}</h2>
+      <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
+        <div className="field"><label htmlFor="manage-name">메뉴 이름</label>
+          <input id="manage-name" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} required /></div>
+        <div className="field"><label htmlFor="manage-price">가격 (원)</label>
+          <input id="manage-price" type="number" min={0} step={1} max={2147483647} value={price} onChange={(event) => setPrice(event.target.value)} required /></div>
+        <div className="field"><label htmlFor="manage-sale">판매 상태</label>
+          <select id="manage-sale" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+            {managedStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        {!menu && <div className="field"><label htmlFor="manage-category">음식 분류</label>
+          <select id="manage-category" value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>
+            {menuCategories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>}
+        {status === 'on_sale' && <label className="checkline"><input type="checkbox" checked={soldout} onChange={(event) => setSoldout(event.target.checked)} />오늘 품절</label>}
+        {error && <p role="alert">{error}</p>}
+        <div className="form-actions">
+          <button className="btn outline" type="button" disabled={busy} onClick={onCancel}>취소</button>
+          <button className="btn" disabled={busy || !name.trim() || !price}>{busy ? '저장 중…' : '저장하기'}</button>
+        </div>
+      </form>
+      {menu && <section>
+        <h3>가격 변경 이력</h3>
+        {history.error && <p role="alert">{history.error.message}</p>}
+        {!history.error && !history.data && <Loading />}
+        {history.data?.length === 0 && <p>변경 이력이 없어요.</p>}
+        {history.data?.map((item, index) => (
+          <p key={`${item.changed_at}:${index}`}>{money(item.old_price)} → {money(item.new_price)} · {dotDateTime(item.changed_at)} · {item.actor_name}</p>
+        ))}
+      </section>}
+    </section>
+  )
+}

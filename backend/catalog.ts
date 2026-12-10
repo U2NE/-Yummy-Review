@@ -1,6 +1,7 @@
 import type { MenuDetail, RatingSummary, Restaurant } from '../frontend/src/types.ts'
 import { ApiError, type Supabase } from './supabase.ts'
 import type { Reviews } from './reviews.ts'
+import type { Management } from './management.ts'
 
 const cuisines = new Map([
   ['KOREAN', '한식'], ['WESTERN', '양식'], ['CHINESE', '중식'], ['JAPANESE', '일식'],
@@ -25,8 +26,10 @@ interface MenuRow {
   cuisine_category: string
   photo_media_id: string | null
   active: boolean
+  updated_at: string
 }
 
+const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,active,updated_at'
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
 export function publicId(value: number): number {
@@ -50,13 +53,13 @@ export function readPage(params: URLSearchParams) {
   return { page, page_size: pageSize, offset: (page - 1) * pageSize }
 }
 
-export function createCatalog(db: Supabase, reviews?: Reviews) {
+export function createCatalog(db: Supabase, reviews?: Reviews, management?: Management) {
   let cached: { until: number; data: ReturnType<typeof load> } | undefined
   async function load() {
     const [restaurants, menus] = await Promise.all([
       db.all<RestaurantRow>('restaurants', { select: 'id,name,address,region,description', order: 'id.asc' }),
       db.all<MenuRow>('menus', {
-        select: 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,active',
+        select: menuFields,
         active: 'eq.true', order: 'id.asc',
       }),
     ])
@@ -92,18 +95,24 @@ export function createCatalog(db: Supabase, reviews?: Reviews) {
     return data
   }
 
-  async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[], summaries?: Awaited<ReturnType<Reviews['ratings']>>) {
+  async function cards(data: Awaited<ReturnType<typeof load>>, rows: MenuRow[], summaries?: Awaited<ReturnType<Reviews['ratings']>>, token?: string) {
     const mediaIds = [...new Set(rows.map((row) => row.photo_media_id).filter((id) => id != null))]
-    const photos = await db.signedImages(mediaIds).catch(() => new Map<string, string>())
+    const [photos, operations] = await Promise.all([
+      db.signedImages(mediaIds).catch(() => new Map<string, string>()),
+      management?.operations(rows.map((row) => row.id), token),
+    ])
     return rows.map((row): MenuDetail => {
       const restaurant = data.restaurantById.get(row.restaurant_id)
       if (!restaurant) throw missing()
       const summary = summaries?.get(row.id)
+      const state = operations?.get(row.id)
       return {
         menu: {
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
-          priceKrw: row.price_krw, priceVerifiedAt: null, image: photos.get(row.photo_media_id ?? '') ?? '',
-          saleStatus: 'on_sale', menuTypeId: null, soldOutDates: [], unverified: false,
+          priceKrw: row.price_krw, priceVerifiedAt: state?.price_verified_at ?? null,
+          image: photos.get(row.photo_media_id ?? '') ?? '', updatedAt: row.updated_at,
+          saleStatus: state?.sale_status ?? (row.active ? 'on_sale' : 'discontinued'), menuTypeId: null,
+          soldOutDates: state?.soldout_on ? [state.soldout_on] : [], unverified: false,
         },
         restaurant, locationName: data.locations.find((item) => item.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
         categoryName: cuisines.get(row.cuisine_category)?.name ?? '기타',
@@ -117,6 +126,18 @@ export function createCatalog(db: Supabase, reviews?: Reviews) {
   }
 
   return {
+    invalidate() { cached = undefined },
+    async managedRestaurants(ids: number[], isAdmin: boolean) {
+      const { restaurantById } = await snapshot()
+      return [...restaurantById.values()].filter((restaurant) => isAdmin || ids.includes(restaurant.id))
+    },
+    async managedMenus(restaurantId: number, token: string | undefined) {
+      const [state, rows] = await Promise.all([
+        snapshot(),
+        db.all<MenuRow>('menus', { restaurant_id: `eq.${restaurantId}`, select: menuFields, order: 'id.asc' }, token),
+      ])
+      return (await cards(state, rows, undefined, token)).map((card) => card.menu)
+    },
     async categories() {
       const { locations, foods } = await snapshot()
       return { locations, foods, menu_types: [], tags: [] }

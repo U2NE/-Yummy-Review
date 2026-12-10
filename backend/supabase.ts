@@ -14,10 +14,11 @@ const reviewErrors: Record<string, [number, string]> = {
   AUTH_REQUIRED: [401, '로그인해 주세요.'],
   PASSWORD_CHANGE_REQUIRED: [403, '기존 계정의 비밀번호를 변경한 뒤 다시 시도해 주세요.'],
   SCHOOL_VERIFICATION_REQUIRED: [403, '학교 이메일 인증이 필요해요.'],
-  INVALID_INPUT: [422, '리뷰 입력값을 확인해 주세요.'],
-  NOT_FOUND: [404, '리뷰를 찾을 수 없어요.'],
+  INVALID_INPUT: [422, '입력값을 확인해 주세요.'],
+  NOT_FOUND: [404, '요청하신 정보를 찾을 수 없어요.'],
+  FORBIDDEN: [403, '이 가게를 관리할 권한이 없어요.'],
   TARGET_NOT_REVIEWABLE: [409, '현재 이 메뉴에 리뷰를 남길 수 없어요.'],
-  STALE_WRITE: [409, '이미 변경된 리뷰예요. 페이지를 새로고침해 주세요.'],
+  STALE_WRITE: [409, '다른 변경이 먼저 저장됐어요. 페이지를 새로고침해 주세요.'],
   RESTORE_EXPIRED: [409, '리뷰 복구 기간이 지났어요.'],
 }
 
@@ -41,6 +42,7 @@ export function createSupabase(projectUrl: string, publishableKey: string) {
       const known = message && Object.hasOwn(reviewErrors, message) ? reviewErrors[message] : null
       if (known && message) throw new ApiError(known[0], message, known[1])
       if (response.status === 401 && token) throw new ApiError(401, 'AUTH_REQUIRED', reviewErrors.AUTH_REQUIRED[1])
+      if (error?.code === '23505') throw new ApiError(409, 'ALREADY_EXISTS', '이미 등록된 항목이에요.')
       if (['23514', '23502', '22P02', '22007'].includes(error?.code ?? '')) {
         throw new ApiError(422, 'INVALID_INPUT', reviewErrors.INVALID_INPUT[1])
       }
