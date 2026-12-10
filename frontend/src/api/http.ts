@@ -1,4 +1,4 @@
-import type { FoodCategory, LocationCategory, MenuDetail, MenuListItem } from '../types'
+import type { FoodCategory, LocationCategory, MenuDetail, MenuListItem, MenuType } from '../types'
 import type { HanipApi, MenuSort, RestaurantResult } from './types'
 import { request } from './request'
 import { hasLiveReviews, reviewsApi } from './reviews'
@@ -6,6 +6,12 @@ import { hasLiveReviews, reviewsApi } from './reviews'
 interface Page<T> {
   data: T[]
   meta: { page: number; page_size: number; total: number }
+}
+
+interface Categories {
+  locations: LocationCategory[]
+  foods: FoodCategory[]
+  menu_types: MenuType[]
 }
 
 const order: Record<MenuSort, string> = { latest: 'latest', price: 'price_asc', rating: 'rating_desc', reviews: 'reviews_desc' }
@@ -16,9 +22,9 @@ const cover = <T extends MenuListItem>(item: T): T =>
 export function createHttpApi(base: string): HanipApi {
   const get = <T>(path: string) => request<T>(base, path)
   const data = async <T>(path: string) => (await get<{ data: T }>(path)).data
-  let categoryRequest: Promise<{ locations: LocationCategory[]; foods: FoodCategory[] }> | undefined
+  let categoryRequest: Promise<Categories> | undefined
   function categories() {
-    categoryRequest ??= data<{ locations: LocationCategory[]; foods: FoodCategory[] }>('/categories')
+    categoryRequest ??= data<Categories>('/categories')
       .finally(() => { categoryRequest = undefined })
     return categoryRequest
   }
@@ -47,14 +53,16 @@ export function createHttpApi(base: string): HanipApi {
     getSession: async () => null, login: unsupported, logout: unsupported,
     listLocations: async () => (await categories()).locations,
     listFoodCategories: async () => (await categories()).foods,
+    listMenuTypes: async () => (await categories()).menu_types,
     getHomeStats: () => data('/home-stats'),
-    listMenus: ({ q, categoryId, locationId, openNow, maxPrice, excludeSoldout, sort = 'latest' }) => {
+    listMenus: ({ q, categoryId, locationId, openNow, maxPrice, menuTypeId, excludeSoldout, sort = 'latest' }) => {
       const query = new URLSearchParams({ sort: order[sort] })
       if (q) query.set('q', q)
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       if (openNow) query.set('open_now', 'true')
       if (maxPrice !== undefined) query.set('max_price', String(maxPrice))
+      if (menuTypeId !== undefined) query.set('menu_type_id', String(menuTypeId))
       if (excludeSoldout) query.set('exclude_soldout', 'true')
       return menus('/menus', query)
     },
@@ -71,7 +79,16 @@ export function createHttpApi(base: string): HanipApi {
     listRestaurantMenus: (id) => menus(`/restaurants/${id}/menus`, new URLSearchParams()),
     listMenuReviews: (id) => hasLiveReviews ? reviewsApi.listForMenu(id) : Promise.resolve([]),
     listRestaurantReviews: async () => [],
-    listSameTypeMenus: unsupported, getMenuType: unsupported,
+    async listSameTypeMenus(id, sort = 'price_asc', preferredMenu) {
+      const query = new URLSearchParams({ sort })
+      if (preferredMenu !== undefined) query.set('menu_id', String(preferredMenu))
+      return (await collect<MenuDetail>(`/menu-types/${id}/compare`, query, (item) => item.menu.id)).map(cover)
+    },
+    async getMenuType(id) {
+      const matched = (await categories()).menu_types.find((type) => type.id === id)
+      if (!matched) throw new Error('메뉴 종류를 찾지 못했어요.')
+      return matched
+    },
     createMenuReview: unsupported, getMenuReview: unsupported, checkReviewPassword: unsupported,
     updateMenuReview: unsupported, deleteReview: unsupported, submitCorrection: unsupported,
     listCorrections: unsupported, resolveCorrection: unsupported, updateMenu: unsupported,

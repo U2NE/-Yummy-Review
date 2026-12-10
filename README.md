@@ -51,6 +51,8 @@ API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 �
 
 [영업시간 마이그레이션](supabase/migrations/20261210007000_hanip_restaurant_hours.sql)을 적용하면 가게 관리의 영업시간 탭에서 학기·방학 시간표와 날짜별 예외를 저장할 수 있습니다. 서비스 관리자는 `/admin/service-seasons`에서 방학 날짜를 설정합니다. 운영 기간이 비어 있으면 학기 중 시간표가 적용됩니다. 시간표가 없는 가게는 정보 없음으로 표시되며, 손님은 지금 영업 중인 가게와 메뉴를 따로 검색할 수 있습니다.
 
+[메뉴 비교 마이그레이션](supabase/migrations/20261210009000_hanip_menu_comparison.sql)을 적용하면 `/compare/:menuTypeId`에서 같은 종류의 판매 메뉴를 서로 다른 가게끼리 비교할 수 있습니다. 메뉴 상세의 비교 링크는 선택한 메뉴를 기준으로 열립니다. 가게 관리에서 비교할 종류와 제공량을 편집하고 서비스 관리자는 메뉴 종류를 추가·수정·삭제할 수 있습니다. 분류된 메뉴가 남아 있는 종류는 삭제할 수 없습니다.
+
 ## 메뉴 리뷰 신고
 
 [리뷰 신고 마이그레이션](supabase/migrations/20261210002000_hanip_review_moderation.sql)을 적용한 뒤 `HANIP_MODERATION_ENABLED`와 `VITE_HANIP_MODERATION_ENABLED`를 켭니다. 로그인한 회원은 메뉴 리뷰를 신고하고 내 신고에서 결과를 볼 수 있습니다. 서로 다른 회원 3명이 같은 리뷰를 신고하면 리뷰를 임시 숨김 처리하고 평점에서도 제외합니다.

@@ -1,4 +1,4 @@
-import type { MenuDetail, RatingSummary, Restaurant } from '../frontend/src/types.ts'
+import type { MenuDetail, MenuType, RatingSummary, Restaurant } from '../frontend/src/types.ts'
 import type { RestaurantResult } from '../frontend/src/api/types.ts'
 import { ApiError, type Supabase } from './supabase.ts'
 import type { Reviews } from './reviews.ts'
@@ -36,10 +36,12 @@ interface MenuRow {
   photo_media_id: string | null
   hanip_instagram_post_code: string | null
   active: boolean
+  hanip_menu_type_id: number | null
+  hanip_portion: string | null
   updated_at: string
 }
 
-const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,hanip_instagram_post_code,active,updated_at'
+const menuFields = 'id,restaurant_id,name,description,price_krw,cuisine_category,photo_media_id,hanip_instagram_post_code,hanip_menu_type_id,hanip_portion,active,updated_at'
 const restaurantFields = [
   'id', 'name', 'address', 'region', 'description', 'hanip_catalog_source_url',
   'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
@@ -79,13 +81,14 @@ function flag(params: URLSearchParams, name: string) {
 export function createCatalog(db: Supabase, reviews?: Reviews, management?: Management) {
   let cached: { until: number; data: ReturnType<typeof load> } | undefined
   async function load() {
-    const [restaurants, menus, hours] = await Promise.all([
+    const [restaurants, menus, hours, types] = await Promise.all([
       db.all<RestaurantRow>('restaurants', { select: restaurantFields, order: 'id.asc' }),
       db.all<MenuRow>('menus', {
         select: menuFields,
         active: 'eq.true', order: 'id.asc',
       }),
       readHoursCatalog(db),
+      db.all<MenuType>('hanip_menu_types', { select: 'id,name', order: 'id.asc' }),
     ])
     const locations = [...new Set(restaurants.map((row) => row.region).filter((region): region is string => Boolean(region?.trim())))]
       .sort((a, b) => a.localeCompare(b, 'ko')).map((name, index) => ({ id: index + 1, name }))
@@ -124,7 +127,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       photoCaption: row.hanip_photo_caption ?? undefined,
       instagramPostCode: row.hanip_instagram_post_code ?? undefined,
     }]))
-    return { locations, foods, menus, restaurantById, seasons: hours.seasons }
+    const menuTypes = new Map(types.map((type) => [publicId(type.id), type]))
+    return { locations, foods, menus, restaurantById, seasons: hours.seasons, menuTypes }
   }
 
   function snapshot() {
@@ -148,13 +152,15 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       if (!restaurant) throw missing()
       const summary = summaries?.get(row.id)
       const state = operations?.get(row.id)
+      const type = row.hanip_menu_type_id === null ? null : data.menuTypes.get(row.hanip_menu_type_id) ?? null
       return {
         menu: {
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
           priceKrw: row.price_krw, priceVerifiedAt: state?.price_verified_at ?? null,
           image: photos.get(row.photo_media_id ?? '') ?? '', updatedAt: row.updated_at,
           instagramPostCode: row.hanip_instagram_post_code ?? undefined,
-          saleStatus: state?.sale_status ?? (row.active ? 'on_sale' : 'discontinued'), menuTypeId: null,
+          saleStatus: state?.sale_status ?? (row.active ? 'on_sale' : 'discontinued'), menuTypeId: type?.id ?? null,
+          portion: row.hanip_portion ?? undefined,
           soldOutDates: state?.soldout_on ? [state.soldout_on] : [], unverified: false,
         },
         restaurant: { ...restaurant, todayHours: todayHours(restaurant.hours, restaurant.overrides, data.seasons) },
@@ -164,7 +170,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         aspectAverages: {
           taste: summary?.taste_rating ?? null, value: summary?.value_rating ?? null, portion: summary?.portion_rating ?? null,
         },
-        menuType: null,
+        menuType: type,
       }
     })
   }
@@ -193,8 +199,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       return (await cards(state, rows, undefined, token)).map((card) => card.menu)
     },
     async categories() {
-      const { locations, foods } = await snapshot()
-      return { locations, foods, menu_types: [], tags: [] }
+      const { locations, foods, menuTypes } = await snapshot()
+      return { locations, foods, menu_types: [...menuTypes.values()], tags: [] }
     },
     async homeStats() {
       const data = await snapshot()
@@ -202,11 +208,15 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const reviewCount = [...(summaries?.values() ?? [])].reduce((sum, row) => sum + row.review_count, 0)
       return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: reviewCount }
     },
-    async listMenus(params: URLSearchParams, restaurantId?: number) {
+    async listMenus(params: URLSearchParams, restaurantId?: number, compareType?: number) {
       const { page, page_size, offset } = readPage(params)
       const search = params.get('q')?.trim().toLocaleLowerCase('ko') ?? ''
       const location = params.has('location_id') ? readId(params.get('location_id')!) : null
       const food = params.has('food_category_id') ? readId(params.get('food_category_id')!) : null
+      const requestedRestaurant = params.get('restaurant_id')
+      const requestedType = params.get('menu_type_id')
+      const restaurantFilter = restaurantId ?? (requestedRestaurant === null ? null : readId(requestedRestaurant))
+      const typeFilter = compareType ?? (requestedType === null ? null : readId(requestedType))
       const openNow = flag(params, 'open_now')
       const excludeSoldout = flag(params, 'exclude_soldout')
       const priceParam = params.get('max_price')
@@ -214,22 +224,26 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       if (priceParam !== null && (!/^\d+$/.test(priceParam) || maxPrice! > 2_147_483_647)) {
         throw new ApiError(400, 'INVALID_INPUT', '가격 상한을 확인해 주세요.')
       }
-      const sort = params.get('sort') ?? 'latest'
-      if (search.length > 100 || !['latest', 'price_asc', 'rating_desc', 'reviews_desc'].includes(sort)) {
+      const sort = params.get('sort') ?? (compareType === undefined ? 'latest' : 'price_asc')
+      if (search.length > 100 || !['latest', 'price_asc', 'rating_desc', 'reviews_desc', 'distance_asc'].includes(sort)) {
         throw new ApiError(400, 'INVALID_INPUT', '검색 또는 정렬 조건이 올바르지 않아요.')
       }
       const data = await snapshot()
       if (restaurantId !== undefined && !data.restaurantById.has(restaurantId)) throw missing()
+      if (compareType !== undefined && !data.menuTypes.has(compareType)) throw missing()
       const openRestaurants = openNow ? new Set([...data.restaurantById.values()]
         .filter((row) => todayHours(row.hours, row.overrides, data.seasons).status === 'open').map((row) => row.id)) : null
       let rows = data.menus.filter((row) => {
         const restaurant = data.restaurantById.get(row.restaurant_id)
-        return restaurant && (restaurantId == null || restaurant.id === restaurantId)
+        const typeName = row.hanip_menu_type_id == null ? '' : data.menuTypes.get(row.hanip_menu_type_id)?.name ?? ''
+        return restaurant && (restaurantFilter == null || restaurant.id === restaurantFilter)
+          && (typeFilter === null || row.hanip_menu_type_id === typeFilter)
+          && (compareType === undefined || restaurant.status === 'open')
           && (location == null || restaurant.locationCategoryId === location)
           && (food == null || cuisines.get(row.cuisine_category)?.id === food)
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))
-          && (!search || `${row.name} ${restaurant.name}`.toLocaleLowerCase('ko').includes(search))
+          && (!search || `${row.name} ${restaurant.name} ${typeName}`.toLocaleLowerCase('ko').includes(search))
       })
       if (excludeSoldout && management) {
         const operations = await management.operations(rows.map((row) => row.id))
@@ -237,12 +251,27 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       }
       const rankByRating = sort === 'rating_desc' || sort === 'reviews_desc'
       const allRatings = rankByRating ? await reviews?.ratings(rows.map((row) => row.id)) : undefined
-      rows.sort((a, b) => {
+      const compareRows = (a: MenuRow, b: MenuRow) => {
         if (sort === 'price_asc') return (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity) || a.id - b.id
         if (sort === 'rating_desc' && allRatings) return (allRatings.get(b.id)?.rating ?? -1) - (allRatings.get(a.id)?.rating ?? -1) || a.id - b.id
         if (sort === 'reviews_desc' && allRatings) return (allRatings.get(b.id)?.review_count ?? 0) - (allRatings.get(a.id)?.review_count ?? 0) || a.id - b.id
+        if (sort === 'distance_asc') return (data.restaurantById.get(a.restaurant_id)?.walkMinutes ?? Infinity)
+          - (data.restaurantById.get(b.restaurant_id)?.walkMinutes ?? Infinity) || a.id - b.id
         return b.id - a.id
-      })
+      }
+      rows.sort(compareRows)
+      if (compareType !== undefined) {
+        const preferred = params.get('menu_id')
+        const preferredId = preferred === null ? null : readId(preferred)
+        const preferredRow = rows.find((row) => row.id === preferredId)
+        const selected = new Map<number, MenuRow>()
+        for (const row of rows) {
+          if (!selected.has(row.restaurant_id)) {
+            selected.set(row.restaurant_id, preferredRow?.restaurant_id === row.restaurant_id ? preferredRow : row)
+          }
+        }
+        rows = [...selected.values()].sort(compareRows)
+      }
       const visible = rows.slice(offset, offset + page_size)
       return {
         data: await cards(data, visible, allRatings ?? await reviews?.ratings(visible.map((row) => row.id))),

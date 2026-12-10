@@ -18,6 +18,7 @@ export default function Home() {
   const restaurantMode = isLive && params.get('mode') === 'restaurants'
   const locationId = searchId(params.get('location'))
   const categoryId = searchId(params.get('food'))
+  const menuTypeId = searchId(params.get('type'))
   const openNow = isLive && params.get('open') === '1'
   const excludeSoldout = isLive && params.get('in_stock') === '1'
   const rawPrice = params.get('max_price')
@@ -42,8 +43,10 @@ export default function Home() {
   const stats = useAsync(() => api.getHomeStats(), [])
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
-  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice, excludeSoldout, sort: menuSort }),
-    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, excludeSoldout, menuSort])
+  const types = useAsync(api.listMenuTypes, [])
+  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice,
+    menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, sort: menuSort }),
+    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, menuTypeId, excludeSoldout, menuSort])
   const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, sort: restaurantSort }) : Promise.resolve([]),
     [restaurantMode, q, categoryId, locationId, openNow, restaurantSort])
   const visible = restaurantMode ? restaurants : menus
@@ -195,6 +198,11 @@ export default function Home() {
             <label className="chip"><input type="checkbox" checked={openNow}
               onChange={(event) => updateQuery({ open: event.target.checked ? 1 : undefined })} /> 지금 영업 중</label>
             {!restaurantMode && <>
+              <label className="chip">메뉴 종류 <select value={menuTypeId ?? ''} onChange={(event) =>
+                updateQuery({ type: event.target.value || undefined })}>
+                <option value="">전체</option>
+                {types.data?.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+              </select></label>
               <label className="chip"><input type="checkbox" checked={excludeSoldout}
                 onChange={(event) => updateQuery({ in_stock: event.target.checked ? 1 : undefined })} /> 오늘 품절 제외</label>
               <form className="catalog-price" onSubmit={(event) => {
@@ -207,8 +215,8 @@ export default function Home() {
                 <button className="chip" type="submit">적용</button>
               </form>
             </>}
-            {(openNow || maxPrice !== undefined || excludeSoldout) &&
-              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined, max_price: undefined })}>조건 초기화</button>}
+            {(openNow || maxPrice !== undefined || excludeSoldout || menuTypeId !== undefined) &&
+              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined, max_price: undefined, type: undefined })}>조건 초기화</button>}
           </div>}
           <div className="menu-grid">
             {!visible.error && !visible.data && <div className="empty" role="status">불러오는 중…</div>}

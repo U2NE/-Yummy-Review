@@ -23,6 +23,7 @@ import { hasLiveManagement } from './api/management'
 import { hasLiveModeration } from './api/moderation'
 import { LiveAdmin, MyReports } from './pages/LiveReports'
 import AdminSeasons from './pages/AdminSeasons'
+import AdminMenuTypes from './pages/AdminMenuTypes'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />
             <Route path="admin/service-seasons" element={hasLiveManagement ? <RequireMember><AdminSeasons /></RequireMember> : unavailable} />
+            <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

@@ -34,7 +34,8 @@ const server = createServer(async (request, response) => {
     const method = request.method
     const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
-      || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')) && !(moderation && resource === 'admin'))) {
+      || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
+        || (resource === 'admin' && id === 'categories' && child === 'menu_types'))) && !(moderation && resource === 'admin'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
     if (method === 'GET' && resource === 'me' && !id) {
@@ -143,6 +144,18 @@ const server = createServer(async (request, response) => {
       }
       return send(response, 200, { data: await catalog.seasons() })
     }
+    if (management && resource === 'admin' && id === 'categories' && child === 'menu_types') {
+      const token = accessToken(request)
+      if (!(await management.access(token)).is_server_admin) throw new ApiError(403, 'FORBIDDEN', '서비스 관리자만 변경할 수 있어요.')
+      if (method === 'GET' && !extra) return send(response, 200, { data: (await catalog.categories()).menu_types })
+      if ((method === 'POST' && !extra) || ((method === 'PATCH' || method === 'DELETE') && extra)) {
+        const data = await management.changeMenuType(extra ? readId(extra) : null,
+          method === 'DELETE' ? null : (await readJson(request)).name, method === 'DELETE', token)
+        catalog.invalidate()
+        if (method === 'DELETE') return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        return send(response, method === 'POST' ? 201 : 200, { data })
+      }
+    }
     if (moderation) {
       if (method === 'POST' && resource === 'reports' && !id) {
         const token = accessToken(request)
@@ -164,6 +177,9 @@ const server = createServer(async (request, response) => {
     if (resource === 'categories' && !id) return send(response, 200, { data: await catalog.categories() })
     if (resource === 'home-stats' && !id) return send(response, 200, { data: await catalog.homeStats() })
     if (resource === 'menus' && !id) return send(response, 200, await catalog.listMenus(url.searchParams))
+    if (resource === 'menu-types' && id && child === 'compare') {
+      return send(response, 200, await catalog.listMenus(url.searchParams, undefined, readId(id)))
+    }
     if (resource === 'menus' && id && !child) return send(response, 200, { data: await catalog.menu(readId(id)) })
     if (resource === 'restaurants' && !id) return send(response, 200, await catalog.listRestaurants(url.searchParams))
     if (resource === 'restaurants' && id && !child) return send(response, 200, { data: await catalog.restaurant(readId(id)) })

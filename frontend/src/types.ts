@@ -91,6 +91,7 @@ export interface Menu {
   id: Id
   restaurantId: Id
   menuTypeId: Id | null
+  portion?: string
   name: string
   description: string
   priceKrw: number | null

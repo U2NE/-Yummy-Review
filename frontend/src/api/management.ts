@@ -1,4 +1,4 @@
-import type { DayOverride, Id, Menu, Restaurant, RestaurantHours } from '../types'
+import type { DayOverride, Id, Menu, MenuType, Restaurant, RestaurantHours } from '../types'
 import { accountRequest, hasLiveReviews } from './reviews'
 
 export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
@@ -18,6 +18,8 @@ interface MenuInput {
   sale_status: typeof managedStatuses[number][0]
   soldout_today: boolean
   cuisine_category?: typeof menuCategories[number][0]
+  menu_type_id?: Id | null
+  portion?: string | null
 }
 
 interface PriceChange {
@@ -77,5 +79,15 @@ export const managementApi = {
   },
   async replacePeriods(periods: ServicePeriod[]) {
     return accountRequest('/admin/service-seasons', 'PUT', { periods })
+  },
+  async menuTypes() {
+    return (await accountRequest<{ data: MenuType[] }>('/admin/categories/menu_types')).data
+  },
+  async changeMenuType(id: Id | null, name: string) {
+    await accountRequest(id === null ? '/admin/categories/menu_types' : `/admin/categories/menu_types/${id}`,
+      id === null ? 'POST' : 'PATCH', { name })
+  },
+  async removeMenuType(id: Id) {
+    await accountRequest(`/admin/categories/menu_types/${id}`, 'DELETE')
   },
 }

@@ -153,6 +153,8 @@ export const mockApi: HanipApi = {
   listSameTypeMenus: async (menuTypeId) =>
     delay(db.menus.filter((m) => m.menuTypeId === menuTypeId && visible(m)).map(detail)),
 
+  listMenuTypes: async () => delay(db.menuTypes),
+
   async getMenuType(id) {
     const t = db.menuTypes.find((x) => x.id === id)
     if (!t) throw notFound('메뉴 종류', id)

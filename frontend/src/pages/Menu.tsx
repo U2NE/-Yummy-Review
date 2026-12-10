@@ -66,6 +66,7 @@ export default function MenuPage() {
           <p className="muted">{r.catalogSourceUrl && !m.priceVerifiedAt
             ? '공개 메뉴 기준 · 매장 가격과 다를 수 있어요.'
             : `현재 가격 · 확인일 ${dotDate(m.priceVerifiedAt)}`}</p>
+          {m.portion && <p className="muted">제공량 {m.portion}</p>}
           <div className="score-banner">
             <span className="score">{rating.average != null ? score1(rating.average) : '–'}</span>
             <div>
@@ -83,7 +84,7 @@ export default function MenuPage() {
               이 메뉴 리뷰 쓰기 ↗
             </Link>}
             {menuType && (
-              <Link className="btn outline" to={`/compare/${m.id}`}>
+              <Link className="btn outline" to={isLive ? `/compare/${menuType.id}?menu=${m.id}` : `/compare/${m.id}`}>
                 같은 종류 비교
               </Link>
             )}

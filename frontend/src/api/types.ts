@@ -21,6 +21,7 @@ import type {
 } from '../types.ts'
 
 export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest'
+export type CompareSort = 'price_asc' | 'rating_desc' | 'distance_asc'
 
 export interface MenuQuery {
   q?: string
@@ -28,6 +29,7 @@ export interface MenuQuery {
   locationId?: Id
   openNow?: boolean
   maxPrice?: number
+  menuTypeId?: Id
   excludeSoldout?: boolean
   sort?: MenuSort
 }
@@ -105,6 +107,7 @@ export interface HanipApi {
   // 공통
   listLocations(): Promise<LocationCategory[]>
   listFoodCategories(): Promise<FoodCategory[]>
+  listMenuTypes(): Promise<MenuType[]>
   getHomeStats(): Promise<{ restaurants: number; menus: number; reviews: number }>
 
   // 일반 사용자 조회 (S-03~S-08)
@@ -115,7 +118,7 @@ export interface HanipApi {
   getRestaurant(id: Id): Promise<RestaurantResult>
   listRestaurantMenus(restaurantId: Id): Promise<MenuListItem[]>
   listRestaurantReviews(restaurantId: Id): Promise<RestaurantReview[]>
-  listSameTypeMenus(menuTypeId: Id): Promise<MenuDetail[]>
+  listSameTypeMenus(menuTypeId: Id, sort?: CompareSort, preferredMenu?: Id): Promise<MenuDetail[]>
   getMenuType(id: Id): Promise<MenuType>
 
   // 리뷰 작성 (로그인 없음, W-02·W-04·W-10)

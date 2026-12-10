@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api } from '../api'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1 } from '../lib/format'
-import { Breadcrumbs, PageHeading } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto, PageHeading } from '../components/ui'
 import { Dialog, ErrorBox, Loading } from '../components/feedback'
 import type { Id, MenuDetail } from '../types'
 
@@ -11,23 +11,33 @@ const MAX = 3
 
 /** S-06: 같은 메뉴 종류(menu_type)끼리 가격·평점·양을 비교한다. */
 export default function Compare() {
-  const menuId = Number(useParams().menuId)
+  const reference = Number(useParams().menuId)
+  const [params, setParams] = useSearchParams()
+  const preference = Number(params.get('menu'))
+  const preferred = Number.isSafeInteger(preference) && preference > 0 ? preference : undefined
+  const requestedSort = params.get('sort')
+  const sort = requestedSort === 'rating_desc' || requestedSort === 'distance_asc' ? requestedSort : 'price_asc'
   const [picked, setPicked] = useState<{ base: Id; ids: Id[] } | null>(null)
   const [dialog, setDialog] = useState(false)
 
   const data = useAsync(async () => {
-    const base = await api.getMenu(menuId)
+    if (isLive) {
+      const [type, candidates] = await Promise.all([api.getMenuType(reference), api.listSameTypeMenus(reference, sort, preferred)])
+      return { type, candidates, menuId: candidates.some((row) => row.menu.id === preferred) ? preferred! : candidates[0]?.menu.id ?? null }
+    }
+    const base = await api.getMenu(reference)
     const candidates = base.menuType ? await api.listSameTypeMenus(base.menuType.id) : []
-    return { base, candidates }
-  }, [menuId])
+    return { type: base.menuType, candidates, menuId: base.menu.id }
+  }, [reference, sort, preferred])
 
   if (data.error) return <ErrorBox error={data.error} />
   if (!data.data) return <Loading />
-  const { base, candidates: all } = data.data
-  if (!base.menuType) return <ErrorBox error={new Error('이 메뉴는 아직 메뉴 종류가 정해지지 않아 비교할 수 없어요.')} />
+  const { type, candidates: all, menuId } = data.data
+  if (!type) return <ErrorBox error={new Error('이 메뉴는 아직 메뉴 종류가 정해지지 않아 비교할 수 없어요.')} />
+  if (menuId === null) return <div className="wrap page"><h1>{type.name} 비교</h1><p className="notice">비교할 판매 메뉴가 없어요.</p></div>
 
   const ids = (picked?.base === menuId ? picked.ids : null) ?? [menuId, ...all.filter((c) => c.menu.id !== menuId).map((c) => c.menu.id)].slice(0, MAX)
-  const products = ids.map((id) => all.find((c) => c.menu.id === id)).filter((x): x is MenuDetail => !!x)
+  const products = all.filter((candidate) => ids.includes(candidate.menu.id))
 
   const best = (get: (p: MenuDetail) => number | null, dir: 'min' | 'max') => {
     const vals = products.map(get).filter((v): v is number => v != null)
@@ -56,7 +66,7 @@ export default function Compare() {
     </>
   )
 
-  const typeName = base.menuType.name
+  const typeName = type.name
   const style = products.length === MAX ? undefined : { gridTemplateColumns: `170px repeat(${products.length}, minmax(0,1fr))` }
 
   return (
@@ -72,6 +82,17 @@ export default function Compare() {
           </button>
         }
       />
+      {isLive && <div className="filters">
+        <label>비교 순서 <select value={sort} onChange={(event) => {
+          const next = new URLSearchParams(params)
+          next.set('sort', event.target.value)
+          setParams(next)
+        }}>
+          <option value="price_asc">가격 낮은 순</option>
+          <option value="rating_desc">평점 높은 순</option>
+          <option value="distance_asc">도보 가까운 순</option>
+        </select></label>
+      </div>}
       {products.length < 2 && <div className="notice" style={{ marginBottom: 20 }}>‘{typeName}’ 종류에 비교할 다른 메뉴가 아직 없어요.</div>}
       <div className="compare-table" style={style}>
         <div className="table-label">
@@ -82,11 +103,11 @@ export default function Compare() {
           const mine = p.menu.id === menuId
           return (
             <div key={p.menu.id} className={`product ${mine ? 'selected' : ''}`}>
-              <img src={p.menu.image} alt={p.menu.name} />
+              <CatalogPhoto src={p.menu.image} alt={p.menu.name} hasInstagramPhoto={Boolean(p.menu.instagramPostCode)} />
               <span className={`tag ${mine ? 'coral' : 'gray'}`}>{mine ? '내가 고른 메뉴' : '같은 종류'}</span>
               <h2>{p.menu.name}</h2>
               <small>
-                {p.restaurant.name} · 도보 {p.restaurant.walkMinutes}분
+                {p.restaurant.name}{p.restaurant.walkMinutes === null ? '' : ` · 도보 ${p.restaurant.walkMinutes}분`}
               </small>
             </div>
           )
@@ -103,6 +124,10 @@ export default function Compare() {
         {row('맛', (p) => aspect(p.aspectAverages.taste, bestTaste))}
         {row('가성비', (p) => aspect(p.aspectAverages.value, bestValue))}
         {row('양', (p) => aspect(p.aspectAverages.portion, bestPortion))}
+        {isLive && row('제공량', (p) => p.menu.portion ?? '정보 없음')}
+        {isLive && row('오늘 이용', (p) => p.menu.soldOutDates.length ? '오늘 품절'
+          : p.restaurant.todayHours?.status === 'open' ? '영업 중'
+            : p.restaurant.todayHours?.status === 'closed' ? '영업시간 외' : '영업시간 정보 없음')}
         {row('평가 인원', (p) => `${p.rating.raters}명`)}
         {row('가격 확인일', (p) => dotDate(p.menu.priceVerifiedAt))}
         {row('자세히 보기', (p) => (
@@ -133,7 +158,7 @@ export default function Compare() {
                 setPicked({ base: menuId, ids: next })
               }}
             >
-              <img src={c.menu.image} alt={c.menu.name} />
+              <CatalogPhoto src={c.menu.image} alt={c.menu.name} hasInstagramPhoto={Boolean(c.menu.instagramPostCode)} />
               <div className="row-info">
                 <h3>{c.menu.name}</h3>
                 <p>{c.restaurant.name}</p>

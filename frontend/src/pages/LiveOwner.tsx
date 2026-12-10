@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { managementApi, managedStatuses, menuCategories } from '../api/management'
+import { api } from '../api'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
 import { useAsync } from '../lib/useAsync'
@@ -85,11 +86,14 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
     menu?.saleStatus === 'discontinued' || menu?.saleStatus === 'unreleased' ? menu.saleStatus : 'on_sale',
   )
   const [category, setCategory] = useState<typeof menuCategories[number][0]>('OTHER')
+  const [typeId, setTypeId] = useState(menu?.menuTypeId ?? null)
+  const [portion, setPortion] = useState(menu?.portion ?? '')
   const [soldout, setSoldout] = useState(() => menu?.soldOutDates.includes(todayKst()) ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const toast = useToast()
   const history = useAsync(() => menu ? managementApi.history(menu.id) : Promise.resolve([]), [menu?.id])
+  const types = useAsync(api.listMenuTypes, [])
 
   async function submit() {
     if (busy || !price || !name.trim()) return
@@ -99,6 +103,7 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
       await managementApi.save(restaurantId, menu, {
         name: name.trim(), price_krw: Number(price), sale_status: status,
         soldout_today: status === 'on_sale' && soldout, cuisine_category: menu ? undefined : category,
+        menu_type_id: typeId, portion: portion.trim() || null,
       })
       toast(menu ? '변경 내용을 저장했어요.' : '메뉴를 추가했어요.')
       onSaved()
@@ -127,6 +132,18 @@ function MenuEditor({ restaurantId, menu, onCancel, onSaved }: { restaurantId: I
             {menuCategories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>}
+        <div className="field"><label htmlFor="manage-menu-type">비교 메뉴 종류</label>
+          <select id="manage-menu-type" disabled={!types.data || busy} value={typeId ?? ''}
+            onChange={(event) => setTypeId(event.target.value ? Number(event.target.value) : null)}>
+            <option value="">미분류</option>
+            {!types.data && typeId !== null && <option value={typeId}>현재 분류</option>}
+            {types.data?.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+          </select>
+          {types.error && <p role="alert">{types.error.message}</p>}
+        </div>
+        <div className="field"><label htmlFor="manage-portion">제공량</label>
+          <input id="manage-portion" maxLength={80} value={portion} onChange={(event) => setPortion(event.target.value)} placeholder="예: 2인분" />
+        </div>
         {status === 'on_sale' && <label className="checkline"><input type="checkbox" checked={soldout} onChange={(event) => setSoldout(event.target.checked)} />오늘 품절</label>}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
