@@ -35,6 +35,7 @@ export function MyReports() {
           {!reports.data.length && <p>이 페이지에 신고가 없어요.</p>}
           {reports.data.map((row) => <p key={row.id}>
             <b>{reasons.get(row.reason_code)}</b> · {dotDateTime(row.created_at)} · {row.outcome ? actions.get(row.outcome) : '접수됨'}
+            {row.outcome_reason && <><br />처리 사유 · {row.outcome_reason}</>}
           </p>)}
           <ReportPages page={page} setPage={setPage} last={reports.data.length < 20} />
         </div>
@@ -78,6 +79,7 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [showContext, setShowContext] = useState(false)
   const toast = useToast()
   const id = row.review.id
 
@@ -101,6 +103,10 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
       <h2>리뷰 신고 {row.reports.length}건 {row.review.moderationStatus === 'temp_hidden' && <span className="tag yellow">임시 숨김</span>}</h2>
       <ReviewItem review={row.review} />
       {row.reports.map((report) => <p key={report.id}>{reasons.get(report.reason_code)} · {dotDateTime(report.created_at)}{report.detail && ` · ${report.detail}`}</p>)}
+      <button className="btn outline" type="button" aria-expanded={showContext} onClick={() => setShowContext(!showContext)}>
+        {showContext ? '신고 맥락 닫기' : '신고 맥락 보기'}
+      </button>
+      {showContext && <ReportContext id={id} />}
       <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <div className="field">
           <label htmlFor={`action-${id}`}>처리 방식</label>
@@ -116,4 +122,38 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
       </form>
     </article>
   )
+}
+
+function ReportContext({ id }: { id: number }) {
+  const result = useAsync(() => moderationApi.detail(id), [id])
+  if (result.error) return <ErrorBox error={result.error} />
+  if (!result.data) return <Loading />
+  const { restaurant_id: restaurantId, restaurant_name: restaurantName, menu_name: menuName,
+    history, nearby, previous, reports } = result.data
+  const processed = reports.filter((report) => report.outcome)
+  return <section>
+    <p><Link to={`/restaurants/${restaurantId}`}>{restaurantName}</Link>{menuName && ` · ${menuName}`}</p>
+    <h3>같은 대상의 전후 공개 리뷰</h3>
+    {!nearby.length && <p>전후 공개 리뷰가 없어요.</p>}
+    {nearby.map((review) => <ReviewItem key={review.id} review={review} />)}
+    <h3>작성자의 이전 공개 리뷰</h3>
+    {!previous.length && <p>이전 공개 리뷰가 없어요.</p>}
+    {previous.map((review) => <div key={review.id}>
+      {review.reviewType === 'menu' ? <Link to={`/menus/${review.menuId}`}>리뷰 대상 메뉴 ↗</Link>
+        : <Link to={`/restaurants/${review.restaurantId}`}>리뷰 대상 가게 ↗</Link>}
+      <ReviewItem review={review} />
+    </div>)}
+    <h3>이전 신고</h3>
+    {!processed.length && <p>처리 완료한 신고가 없어요.</p>}
+    {processed.map((report) => <p key={report.id}>
+      {reasons.get(report.reason_code)} · {dotDateTime(report.created_at)} · {report.outcome && actions.get(report.outcome)}
+      {report.detail && ` · ${report.detail}`}
+    </p>)}
+    <h3>조치 이력</h3>
+    {!history.length && <p>조치 이력이 없어요.</p>}
+    {history.map((event, index) => <p key={`${event.created_at}:${index}`}>
+      {event.action === 'temp_hide' ? '자동 임시 숨김' : actions.get(event.action)} · {dotDateTime(event.created_at)}
+      {event.actor_name && ` · ${event.actor_name}`}<br />{event.reason}
+    </p>)}
+  </section>
 }

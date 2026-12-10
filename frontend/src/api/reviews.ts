@@ -48,6 +48,7 @@ export interface ReviewRow {
   deleted_at: string | null
   restorable_until: string | null
   moderation_status?: MenuReview['moderationStatus']
+  decision_reason?: string | null
 }
 
 interface ReviewPage {
@@ -83,6 +84,7 @@ export function fromRow(row: ReviewRow): Review {
     comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored,
     edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
     restorableUntil: row.restorable_until ?? undefined, moderationStatus: row.moderation_status,
+    decisionReason: row.decision_reason ?? undefined,
     status: row.deleted_at || row.moderation_status === 'removed' ? 'deleted'
       : row.moderation_status && row.moderation_status !== 'published' ? 'hidden' : 'public',
     reply: row.reply ? { authorName: '가게 관리자', body: row.reply.body, createdAt: row.reply.created_at } : undefined,

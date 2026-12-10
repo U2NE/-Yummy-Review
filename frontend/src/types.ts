@@ -138,6 +138,7 @@ interface ReviewBase {
   updatedAt?: IsoDateTime
   restorableUntil?: IsoDateTime
   moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
+  decisionReason?: string
 }
 
 /** menu_reviews */

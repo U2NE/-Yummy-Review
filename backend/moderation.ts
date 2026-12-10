@@ -14,7 +14,8 @@ export function createModeration(db: Supabase) {
 
   return {
     queue: (params: URLSearchParams, token: string | undefined) => list('hanip_report_queue', params, token),
-    mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_reports', params, token),
+    mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_report_outcomes', params, token),
+    detail: (id: number, token: string | undefined) => db.rpc<object>('hanip_review_report_detail', { p_review_id: id }, token),
     report(input: Record<string, unknown>, token: string | undefined) {
       const { review_id: id, reason_code: reason, detail } = input
       if (typeof reason !== 'string' || !reasons.has(reason)

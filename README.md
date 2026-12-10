@@ -66,3 +66,5 @@ API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 �
 [리뷰 신고 마이그레이션](supabase/migrations/20261210002000_hanip_review_moderation.sql)을 적용한 뒤 `HANIP_MODERATION_ENABLED`와 `VITE_HANIP_MODERATION_ENABLED`를 켭니다. 로그인한 회원은 메뉴 리뷰를 신고하고 내 신고에서 결과를 볼 수 있습니다. 서로 다른 회원 3명이 같은 리뷰를 신고하면 리뷰를 임시 숨김 처리하고 평점에서도 제외합니다.
 
 서비스 관리자는 신고 검토에서 임시 숨김 건을 우선 검토합니다. 처리 사유와 함께 공개 유지, 숨김, 운영 삭제를 선택하면 해당 리뷰의 미처리 신고에 결과가 함께 기록됩니다.
+
+[신고 상세 마이그레이션](supabase/migrations/20261211003000_hanip_review_report_details.sql)을 적용하면 운영팀이 같은 대상의 전후 공개 리뷰, 작성자의 이전 공개 리뷰와 조치 이력을 볼 수 있습니다. 작성자와 신고자는 각각 내 리뷰와 내 신고에서 처리 사유를 확인할 수 있습니다.

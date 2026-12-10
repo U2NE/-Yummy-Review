@@ -217,6 +217,9 @@ const server = createServer(async (request, response) => {
       if (resource === 'admin' && id === 'reports') {
         const token = accessToken(request)
         if (method === 'GET' && !child) return send(response, 200, await moderation.queue(url.searchParams, token))
+        if (method === 'GET' && child && !extra) {
+          return send(response, 200, { data: await moderation.detail(readId(child), token) })
+        }
         if (method === 'POST' && child && extra === 'decision') {
           return send(response, 200, { data: await moderation.decide(readId(child), await readJson(request), token) })
         }
