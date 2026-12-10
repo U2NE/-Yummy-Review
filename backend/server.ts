@@ -5,6 +5,7 @@ import { ApiError, createSupabase } from './supabase.ts'
 import { accessToken, createReviews, readJson } from './reviews.ts'
 import { createManagement } from './management.ts'
 import { existingAccount } from './account.ts'
+import { createModeration } from './moderation.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -14,6 +15,8 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 const db = createSupabase(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
 const reviews = process.env.HANIP_REVIEWS_ENABLED === 'true' ? createReviews(db) : undefined
 const management = process.env.HANIP_MANAGEMENT_ENABLED === 'true' ? createManagement(db) : undefined
+const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
+const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 
 function send(response: ServerResponse, status: number, payload: object) {
@@ -28,14 +31,14 @@ const server = createServer(async (request, response) => {
     const [, api, version, resource, id, child, extra, overflow] = url.pathname.split('/')
     const method = request.method
     if (api !== 'api' || version !== 'v1' || overflow !== undefined
-      || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')))) {
+      || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')) && !(moderation && resource === 'admin'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
     if (method === 'GET' && resource === 'me' && !id) {
       const token = accessToken(request)
       const [member, access] = await Promise.all([
         reviews ? reviews.me(token) : existingAccount(db, token),
-        management?.access(token),
+        roleLookup?.access(token),
       ])
       return send(response, 200, { data: { ...member, ...access } })
     }
@@ -91,6 +94,22 @@ const server = createServer(async (request, response) => {
       const result = await management.save(null, readId(child), await readJson(request), accessToken(request))
       catalog.invalidate()
       return send(response, 200, { data: result })
+    }
+    if (moderation) {
+      if (method === 'POST' && resource === 'reports' && !id) {
+        const token = accessToken(request)
+        return send(response, 201, { data: await moderation.report(await readJson(request), token) })
+      }
+      if (method === 'GET' && resource === 'me' && id === 'reports' && !child) {
+        return send(response, 200, await moderation.mine(url.searchParams, accessToken(request)))
+      }
+      if (resource === 'admin' && id === 'reports') {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) return send(response, 200, await moderation.queue(url.searchParams, token))
+        if (method === 'POST' && child && extra === 'decision') {
+          return send(response, 200, { data: await moderation.decide(readId(child), await readJson(request), token) })
+        }
+      }
     }
     if (method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 요청 방식이에요.')
     if (resource === 'health' && !id) return send(response, 200, { data: { status: 'ok' } })

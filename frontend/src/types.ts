@@ -126,6 +126,7 @@ export interface MenuReview extends ReviewBase {
   ownedByMe?: boolean
   updatedAt?: IsoDateTime
   restorableUntil?: IsoDateTime
+  moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
 }
 
 /** restaurant_reviews */

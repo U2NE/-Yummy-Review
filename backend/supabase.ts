@@ -20,6 +20,12 @@ const reviewErrors: Record<string, [number, string]> = {
   TARGET_NOT_REVIEWABLE: [409, '현재 이 메뉴에 리뷰를 남길 수 없어요.'],
   STALE_WRITE: [409, '다른 변경이 먼저 저장됐어요. 페이지를 새로고침해 주세요.'],
   RESTORE_EXPIRED: [409, '리뷰 복구 기간이 지났어요.'],
+  RESTORE_BLOCKED: [409, '운영팀에서 삭제한 리뷰는 복구할 수 없어요.'],
+  REPORT_OWN_REVIEW: [403, '내 리뷰는 신고할 수 없어요.'],
+  DUPLICATE_REPORT: [409, '이미 신고한 리뷰예요.'],
+  ADMIN_REQUIRED: [403, '서비스 관리자 권한이 필요해요.'],
+  ALREADY_PROCESSED: [409, '이미 처리된 신고예요.'],
+  REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],
 }
 
 export function createSupabase(projectUrl: string, publishableKey: string) {

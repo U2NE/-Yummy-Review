@@ -6,11 +6,12 @@ import type { Review } from '../types'
 import { dotDate, money, score1, starString } from '../lib/format'
 import { Dialog, useToast } from './feedback'
 import { UserIcon } from './ui'
+import { ReportReview } from './ReportReview'
 
 /**
  * 리뷰 한 건. onChanged를 주면 작성자용 수정·삭제 버튼이 보인다(비밀번호 확인).
  */
-export function ReviewItem({ review, onChanged }: { review: Review; onChanged?: () => void }) {
+export function ReviewItem({ review, onChanged, onReported }: { review: Review; onChanged?: () => void; onReported?: () => void }) {
   const [mode, setMode] = useState<'edit' | 'delete' | null>(null)
   const navigate = useNavigate()
   const change = onChanged && (!hasLiveReviews || (review.reviewType === 'menu' && review.ownedByMe)) ? onChanged : undefined
@@ -67,6 +68,7 @@ export function ReviewItem({ review, onChanged }: { review: Review; onChanged?: 
           </span>
         )}
       </div>
+      {onReported && <ReportReview id={review.id} onReported={onReported} />}
       {review.reply && (
         <div className="notice" style={{ marginTop: 12 }}>
           <b>사장님 답글</b> · {dotDate(review.reply.createdAt)}

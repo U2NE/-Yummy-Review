@@ -25,7 +25,7 @@ export interface Member {
   owner_restaurant_ids?: Id[]
 }
 
-interface ReviewRow {
+export interface ReviewRow {
   id: string
   menu_id: string
   nickname: string
@@ -42,6 +42,7 @@ interface ReviewRow {
   updated_at: string
   deleted_at: string | null
   restorable_until: string | null
+  moderation_status?: MenuReview['moderationStatus']
 }
 
 interface ReviewPage {
@@ -49,7 +50,7 @@ interface ReviewPage {
   meta: { page: number; page_size: number; total: number }
 }
 
-function fromRow(row: ReviewRow): MenuReview {
+export function fromRow(row: ReviewRow): MenuReview {
   const id = Number(row.id)
   const menuId = Number(row.menu_id)
   if (![id, menuId].every((value) => Number.isSafeInteger(value) && value > 0)) {
@@ -61,7 +62,9 @@ function fromRow(row: ReviewRow): MenuReview {
     valueScore: row.value_score ?? undefined, portionScore: row.portion_score ?? undefined,
     comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored, priceAtWrite: row.price_at_write,
     edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
-    restorableUntil: row.restorable_until ?? undefined, status: row.deleted_at ? 'deleted' : 'public',
+    restorableUntil: row.restorable_until ?? undefined, moderationStatus: row.moderation_status,
+    status: row.deleted_at || row.moderation_status === 'removed' ? 'deleted'
+      : row.moderation_status && row.moderation_status !== 'published' ? 'hidden' : 'public',
   }
 }
 

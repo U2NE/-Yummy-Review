@@ -66,7 +66,8 @@ function EditReview({ reviewId }: { reviewId: number }) {
 
   if (data.error) return <ErrorBox error={data.error} />
   if (!data.data) return <Loading />
-  if (data.data.review.status === 'deleted') return <div className="wrap page"><Link to="/me/reviews">내 리뷰에서 복구하기 →</Link></div>
+  if (data.data.review.status === 'deleted') return <div className="wrap page"><Link to="/me/reviews">내 리뷰에서 상태 확인하기 →</Link></div>
+  if (hasLiveReviews && data.data.review.status === 'hidden') return <ErrorBox error={new Error('검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.')} />
   if (!hasLiveReviews && password == null) return <PasswordGate reviewId={reviewId} onOk={setPassword} />
   return <ReviewForm key={reviewId} detail={data.data.detail} editing={{ review: data.data.review, password: password ?? undefined }} />
 }

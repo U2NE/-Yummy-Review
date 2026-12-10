@@ -1,0 +1,37 @@
+import { readId, readPage } from './catalog.ts'
+import { ApiError, type Supabase } from './supabase.ts'
+
+const reasons = new Set(['abuse', 'privacy', 'promotion', 'false_info', 'other'])
+const decisions = new Set(['keep', 'hide', 'remove'])
+
+export function createModeration(db: Supabase) {
+  async function list(rpc: string, params: URLSearchParams, token: string | undefined) {
+    const { page, page_size, offset } = readPage(params)
+    if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위가 올바르지 않아요.')
+    const data = await db.rpc<object[]>(rpc, { p_limit: page_size, p_offset: offset }, token)
+    return { data, meta: { page, page_size } }
+  }
+
+  return {
+    queue: (params: URLSearchParams, token: string | undefined) => list('hanip_report_queue', params, token),
+    mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_reports', params, token),
+    report(input: Record<string, unknown>, token: string | undefined) {
+      const { review_id: id, reason_code: reason, detail } = input
+      if (typeof reason !== 'string' || !reasons.has(reason)
+        || (detail != null && (typeof detail !== 'string' || [...detail].length > 500))) {
+        throw new ApiError(422, 'INVALID_INPUT', '신고 사유와 내용을 확인해 주세요.')
+      }
+      return db.rpc<object>('hanip_report_review', {
+        p_review_id: readId(String(id ?? '')), p_reason_code: reason, p_detail: detail ?? null,
+      }, token)
+    },
+    decide(id: number, input: Record<string, unknown>, token: string | undefined) {
+      const { action, reason } = input
+      if (typeof action !== 'string' || !decisions.has(action) || typeof reason !== 'string'
+        || !reason.trim() || [...reason.trim()].length > 500) {
+        throw new ApiError(422, 'INVALID_INPUT', '처리 방식과 사유를 입력해 주세요.')
+      }
+      return db.rpc<object>('hanip_moderate_review', { p_review_id: id, p_action: action, p_reason: reason.trim() }, token)
+    },
+  }
+}

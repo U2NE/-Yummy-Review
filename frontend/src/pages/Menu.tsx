@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
+import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
 import { Breadcrumbs } from '../components/ui'
@@ -12,7 +13,7 @@ import { CorrectionDialog } from '../components/CorrectionDialog'
 
 export default function MenuPage() {
   const id = Number(useParams().id)
-  const { signedIn } = useAccount()
+  const { signedIn, member } = useAccount()
   const [correction, setCorrection] = useState(false)
   const detail = useAsync(() => api.getMenu(id), [id])
   const reviews = useAsync(() => api.listMenuReviews(id), [id, signedIn])
@@ -101,7 +102,8 @@ export default function MenuPage() {
           {reviews.error && <div className="notice" role="alert">
             {reviews.error.message}{' '}<button type="button" className="text-btn" onClick={reviews.reload}>다시 시도</button>
           </div>}
-          {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reloadReviews} />)}
+          {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reloadReviews}
+            onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe ? reloadReviews : undefined} />)}
         </section>
         <aside>
           <div className="panel">

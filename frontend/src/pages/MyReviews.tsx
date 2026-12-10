@@ -24,9 +24,10 @@ export default function MyReviews() {
             <div key={review.id}>
               <Link className="inline-link" to={`/menus/${review.menuId}`}>메뉴 보기 →</Link>
               <ReviewItem review={review} onChanged={review.status === 'public' ? reviews.reload : undefined} />
+              {review.status === 'hidden' && <div className="notice">{review.moderationStatus === 'temp_hidden' ? '신고 검토 중' : '운영팀 숨김 처리'}</div>}
               {review.status === 'deleted' && (
                 <div className="notice">
-                  삭제된 리뷰
+                  {review.moderationStatus === 'removed' ? '운영팀 삭제 처리' : '삭제된 리뷰'}
                   {review.restorableUntil && Date.parse(review.restorableUntil) > openedAt && (
                     <>
                       {' · '}{dotDateTime(review.restorableUntil)}까지 복구 가능{' '}
