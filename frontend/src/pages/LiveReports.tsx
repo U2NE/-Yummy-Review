@@ -86,6 +86,7 @@ function ReportQueue() {
       <Link className="inline-link" to="/admin/appeals">리뷰 이의제기 검토 →</Link>
       <Link className="inline-link" to="/admin/account-actions">회원 권한·정지 관리 →</Link>
       <Link className="inline-link" to="/admin/users">회원 검색과 열람 기록 →</Link>
+      {hasLiveManagement && <Link className="inline-link" to="/admin/merges">중복 가게·메뉴 병합 →</Link>}
       <Link className="inline-link" to="/admin/stats">월별 신고 통계 →</Link>
       {hasLiveReviewMedia && <Link className="inline-link" to="/admin/menu-contributions">메뉴 등록 검토 →</Link>}
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />

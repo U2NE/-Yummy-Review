@@ -249,6 +249,15 @@ const server = createServer(async (request, response) => {
         }
       }
     }
+    if (management && resource === 'admin' && id === 'merges' && child === 'preview' && !extra && method === 'POST') {
+      const token = accessToken(request)
+      const { type, source_id, target_id } = await readJson(request)
+      if (type !== 'menu' && type !== 'restaurant') throw new ApiError(422, 'INVALID_INPUT', '병합 대상을 선택해 주세요.')
+      const data = await db.rpc('hanip_merge_preview', {
+        p_type: type, p_source: readId(String(source_id ?? '')), p_target: readId(String(target_id ?? '')),
+      }, token)
+      return send(response, 200, { data })
+    }
     if (management && resource === 'owner' && id === 'restaurants' && method === 'GET') {
       const token = accessToken(request)
       if (!child) {
