@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { accountActionsApi, type AccountAction, type AccountActionEntry } from '../api/account-actions'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
@@ -61,7 +61,8 @@ function AccountActionList({ admin }: { admin: boolean }) {
 }
 
 function AccountActionForm({ onDone }: { onDone: () => void }) {
-  const [user, setUser] = useState('')
+  const [params] = useSearchParams()
+  const [user, setUser] = useState(params.get('user') ?? '')
   const [action, setAction] = useState<AccountAction>('suspend')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)

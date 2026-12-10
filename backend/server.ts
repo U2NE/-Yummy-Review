@@ -363,6 +363,17 @@ const server = createServer(async (request, response) => {
       if (accountActions && id === 'account-actions' && !child && method === 'GET' && (resource === 'admin' || resource === 'me')) {
         return send(response, 200, await accountActions.list(resource === 'admin', url.searchParams, accessToken(request)))
       }
+      if (accountActions && resource === 'admin' && id === 'users') {
+        if (method === 'GET' && !child) return send(response, 200, await accountActions.users(url.searchParams, accessToken(request)))
+        if (child && extra === 'private' && (method === 'GET' || method === 'POST')) {
+          const token = accessToken(request)
+          const input = method === 'POST' ? await readJson(request) : Object.fromEntries(url.searchParams)
+          return send(response, 200, { data: await accountActions.memberPrivate(child, input, token) })
+        }
+      }
+      if (accountActions && resource === 'admin' && id === 'audit' && !child && method === 'GET') {
+        return send(response, 200, await accountActions.memberAudit(url.searchParams, accessToken(request)))
+      }
       if (accountActions && resource === 'admin' && id === 'account-actions' && method === 'POST') {
         const token = accessToken(request)
         if (!child) return send(response, 201, { data: await accountActions.change(await readJson(request), token) })
