@@ -22,6 +22,7 @@ export default function MyReviews() {
       <Breadcrumbs items={[{ label: '내 리뷰' }]} />
       <PageHeading eyebrow="My reviews" title="내 리뷰" />
       <div className="tagrow">
+        <Link className="inline-link" to="/account/profile">회원 정보와 학교 이메일 인증 →</Link>
         <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>
         <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
         {hasLiveManagement && <Link className="inline-link" to="/me/owner-requests">내 사장 연결 신청 →</Link>}

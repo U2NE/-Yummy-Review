@@ -295,7 +295,10 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
           </fieldset>
 
           {!publishedAllowed && <p className="notice">{member?.writing_suspended
-            ? '운영팀의 결정으로 작성 권한이 정지됐어요.' : '학교 이메일로 가입하고 인증하면 리뷰를 게시할 수 있어요. 작성 중인 내용은 임시 저장할 수 있어요.'}</p>}
+            ? '운영팀의 결정으로 작성 권한이 정지됐어요.' : <>작성 중인 내용은 임시 저장할 수 있어요.{' '}
+              <Link to={member?.writing_enabled ? '/account/profile' : '/account/password'}>
+                {member?.writing_enabled ? '학교 이메일 인증하기 →' : '비밀번호 변경하기 →'}
+              </Link></>}</p>}
           <div className="form-actions">
             <Link className="btn outline" to={`/menus/${m.id}`} onClick={(event) => {
               if (busy || uploading || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()

@@ -15,6 +15,7 @@ import { createOwnerRequests } from './owner-requests.ts'
 import { createCategorySuggestions } from './category-suggestions.ts'
 import { createAppeals } from './appeals.ts'
 import { createAccountActions } from './account-actions.ts'
+import { configuredSchoolMailer, createPrivateProfile, createSchoolVerification } from './school-verification.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -36,8 +37,14 @@ const menuContributions = reviews && createMenuContributions(db)
 const ownerRequests = management && createOwnerRequests(db)
 const categorySuggestions = management && createCategorySuggestions(db)
 const serverKey = process.env.SUPABASE_SECRET_KEY
-const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && serverKey
-  ? createReviewMedia(db, createSupabase(SUPABASE_URL, serverKey, serverKey)) : undefined
+const trustedDb = serverKey ? createSupabase(SUPABASE_URL, serverKey, serverKey) : undefined
+const reviewMedia = reviews && process.env.HANIP_REVIEW_MEDIA_ENABLED === 'true' && trustedDb
+  ? createReviewMedia(db, trustedDb) : undefined
+const privateProfile = reviews && createPrivateProfile(db)
+const schoolEmailSecret = process.env.HANIP_SCHOOL_CODE_SECRET
+const sendSchoolCode = configuredSchoolMailer(process.env)
+const schoolVerification = reviews && trustedDb && schoolEmailSecret && schoolEmailSecret.length >= 32 && sendSchoolCode
+  ? createSchoolVerification(db, trustedDb, schoolEmailSecret, sendSchoolCode) : undefined
 if (reviewMedia) {
   const clean = () => reviewMedia.cleanup().catch(() => console.error('Review media cleanup will retry on the next run.'))
   void clean()
@@ -120,6 +127,21 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { data: { ...member, ...access } })
     }
     if (reviews) {
+      if (privateProfile && resource === 'me' && id === 'private' && !child && (method === 'GET' || method === 'PATCH')) {
+        const token = accessToken(request)
+        const data = method === 'GET' ? await privateProfile.get(token) : await privateProfile.change(await readJson(request), token)
+        return send(response, 200, { data })
+      }
+      if (resource === 'school-verification' && !child) {
+        const token = accessToken(request)
+        if (method === 'GET' && !id) return send(response, 200, { data: { available: Boolean(schoolVerification) } })
+        if (method === 'POST' && (id === 'send' || id === 'confirm')) {
+          if (!schoolVerification) throw new ApiError(503, 'SCHOOL_EMAIL_UNAVAILABLE', '학교 이메일 코드 발송이 아직 연결되지 않았어요.')
+          const input = await readJson(request)
+          const data = id === 'send' ? await schoolVerification.issue(input, token) : await schoolVerification.confirm(input, token)
+          return send(response, id === 'send' ? 201 : 200, { data })
+        }
+      }
       if (reviewMedia && (resource === 'review-media' || resource === 'correction-evidence') && method === 'POST' && !id) {
         return send(response, 201, { data: await reviewMedia.upload(request, accessToken(request), resource === 'correction-evidence' ? 'evidence' : 'review') })
       }
