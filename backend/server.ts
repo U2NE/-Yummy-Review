@@ -45,10 +45,27 @@ const schoolEmailSecret = process.env.HANIP_SCHOOL_CODE_SECRET
 const sendSchoolCode = configuredSchoolMailer(process.env)
 const schoolVerification = reviews && trustedDb && schoolEmailSecret && schoolEmailSecret.length >= 32 && sendSchoolCode
   ? createSchoolVerification(db, trustedDb, schoolEmailSecret, sendSchoolCode) : undefined
-if (reviewMedia) {
-  const clean = () => reviewMedia.cleanup().catch(() => console.error('Review media cleanup will retry on the next run.'))
-  void clean()
-  setInterval(clean, 15 * 60_000).unref()
+if (reviews && trustedDb) {
+  const clean = async () => {
+    try {
+      await trustedDb.rpc('hanip_cleanup_expired_reviews', {})
+    } catch {
+      console.error('Expired review cleanup will retry on the next run.')
+    }
+    try {
+      await reviewMedia?.cleanup()
+    } catch {
+      console.error('Review media cleanup will retry on the next run.')
+    }
+  }
+  let cleaning = false
+  const runCleanup = () => {
+    if (cleaning) return
+    cleaning = true
+    void clean().finally(() => { cleaning = false })
+  }
+  runCleanup()
+  setInterval(runCleanup, 15 * 60_000).unref()
 }
 
 function send(response: ServerResponse, status: number, payload: object) {
