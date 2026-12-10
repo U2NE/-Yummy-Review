@@ -26,6 +26,7 @@ const reviewErrors: Record<string, [number, string]> = {
   RESTORE_BLOCKED: [409, '운영팀에서 삭제한 리뷰는 복구할 수 없어요.'],
   REPORT_OWN_REVIEW: [403, '내 리뷰는 신고할 수 없어요.'],
   DUPLICATE_REPORT: [409, '이미 신고한 리뷰예요.'],
+  DUPLICATE_REPLY: [409, '이미 답글이 등록됐어요. 기존 답글을 수정해 주세요.'],
   ADMIN_REQUIRED: [403, '서비스 관리자 권한이 필요해요.'],
   ALREADY_PROCESSED: [409, '이미 처리된 신고예요.'],
   REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],

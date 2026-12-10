@@ -8,6 +8,7 @@ import { money } from '../lib/format'
 import { Breadcrumbs, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import type { MenuDetail, MenuReview } from '../types'
+import { RestaurantReviewForm } from './RestaurantReviewForm'
 
 const caption = (v: number) => (v >= 4 ? '맛있는 한 끼였어요' : v >= 3 ? '괜찮은 한 끼였어요' : '조금 아쉬웠어요')
 
@@ -66,13 +67,15 @@ function EditReview({ reviewId }: { reviewId: number }) {
   const [password, setPassword] = useState(state?.password ?? null)
   const data = useAsync(async () => {
     const review = await (hasLiveReviews ? reviewsApi.getMine(reviewId) : api.getMenuReview(reviewId))
-    return { review, detail: await api.getMenu(review.menuId) }
+    if (review.reviewType === 'restaurant') return { kind: 'restaurant' as const, review, detail: await api.getRestaurant(review.restaurantId) }
+    return { kind: 'menu' as const, review, detail: await api.getMenu(review.menuId) }
   }, [reviewId])
 
   if (data.error) return <ErrorBox error={data.error} />
   if (!data.data) return <Loading />
   if (data.data.review.status === 'deleted') return <div className="wrap page"><Link to="/me/reviews">내 리뷰에서 상태 확인하기 →</Link></div>
   if (hasLiveReviews && data.data.review.status === 'hidden') return <ErrorBox error={new Error('검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.')} />
+  if (data.data.kind === 'restaurant') return <RestaurantReviewForm key={reviewId} restaurant={data.data.detail.restaurant} review={data.data.review} />
   if (!hasLiveReviews && password == null) return <PasswordGate reviewId={reviewId} onOk={setPassword} />
   return <ReviewForm key={reviewId} detail={data.data.detail} editing={{ review: data.data.review, password: password ?? undefined }} />
 }

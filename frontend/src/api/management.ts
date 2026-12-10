@@ -90,4 +90,7 @@ export const managementApi = {
   async removeMenuType(id: Id) {
     await accountRequest(`/admin/categories/menu_types/${id}`, 'DELETE')
   },
+  async changeReply(id: Id, method: 'POST' | 'PATCH' | 'DELETE', body: string) {
+    await accountRequest(`/manage/reviews/${id}/reply`, method, method === 'DELETE' ? undefined : { body })
+  },
 }

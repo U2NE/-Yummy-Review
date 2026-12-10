@@ -130,6 +130,10 @@ interface ReviewBase {
   status: ReviewStatus
   sponsored: boolean // R-28 이벤트·협찬
   reply?: OwnerReply
+  ownedByMe?: boolean
+  updatedAt?: IsoDateTime
+  restorableUntil?: IsoDateTime
+  moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
 }
 
 /** menu_reviews */
@@ -140,10 +144,6 @@ export interface MenuReview extends ReviewBase {
   tasteScore?: number
   valueScore?: number
   portionScore?: number
-  ownedByMe?: boolean
-  updatedAt?: IsoDateTime
-  restorableUntil?: IsoDateTime
-  moderationStatus?: 'published' | 'temp_hidden' | 'hidden' | 'removed'
 }
 
 /** restaurant_reviews */
@@ -154,6 +154,8 @@ export interface RestaurantReview extends ReviewBase {
   serviceScore?: number
   waitScore?: number
   soloScore?: number
+  atmosphereScore?: number
+  turnoverScore?: number
 }
 
 export type Review = MenuReview | RestaurantReview

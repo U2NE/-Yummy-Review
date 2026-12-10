@@ -14,18 +14,21 @@ import { ReportReview } from './ReportReview'
 export function ReviewItem({ review, onChanged, onReported }: { review: Review; onChanged?: () => void; onReported?: () => void }) {
   const [mode, setMode] = useState<'edit' | 'delete' | null>(null)
   const navigate = useNavigate()
-  const change = onChanged && (!hasLiveReviews || (review.reviewType === 'menu' && review.ownedByMe)) ? onChanged : undefined
+  const change = onChanged && (!hasLiveReviews || review.ownedByMe) ? onChanged : undefined
   const name = review.author.nickname
   const meta =
     review.reviewType === 'menu'
       ? [review.priceAtWrite === null ? null : `작성 당시 가격 ${money(review.priceAtWrite)}`, review.sponsored ? '광고·협찬' : null]
       : [
           '가게 리뷰',
+          review.sponsored ? '광고·협찬' : null,
           [
             review.cleanlinessScore != null && `청결 ${score1(review.cleanlinessScore)}`,
             review.serviceScore != null && `서비스 ${score1(review.serviceScore)}`,
             review.waitScore != null && `대기 ${score1(review.waitScore)}`,
             review.soloScore != null && `혼밥 ${score1(review.soloScore)}`,
+            review.atmosphereScore != null && `분위기 ${score1(review.atmosphereScore)}`,
+            review.turnoverScore != null && `회전 ${score1(review.turnoverScore)}`,
           ]
             .filter(Boolean)
             .join(' / ') || null,
@@ -57,7 +60,7 @@ export function ReviewItem({ review, onChanged, onReported }: { review: Review; 
         <span>{meta.filter(Boolean).join('　·　')}</span>
         {change && (
           <span style={{ display: 'flex', gap: 12 }}>
-            {review.reviewType === 'menu' && (
+            {(hasLiveReviews || review.reviewType === 'menu') && (
               <button className="text-btn" onClick={() => hasLiveReviews ? navigate(`/reviews/${review.id}/edit`) : setMode('edit')}>
                 수정
               </button>

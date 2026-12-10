@@ -24,6 +24,7 @@ import { hasLiveModeration } from './api/moderation'
 import { LiveAdmin, MyReports } from './pages/LiveReports'
 import AdminSeasons from './pages/AdminSeasons'
 import AdminMenuTypes from './pages/AdminMenuTypes'
+import NewRestaurantReview from './pages/RestaurantReviewForm'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="account/password" element={hasLiveAuth ? <AccountPassword update /> : unavailable} />
             <Route path="write" element={write} />
             <Route path="write/:menuId" element={write} />
+            <Route path="write/restaurant/:restaurantId" element={hasLiveReviews ? <RequireMember school><NewRestaurantReview /></RequireMember> : unavailable} />
             <Route path="reviews/:reviewId/edit" element={edit} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
             <Route path="me/drafts" element={hasLiveReviews ? <RequireMember><MyDrafts /></RequireMember> : unavailable} />

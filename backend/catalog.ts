@@ -1,7 +1,7 @@
 import type { MenuDetail, MenuType, RatingSummary, Restaurant } from '../frontend/src/types.ts'
 import type { RestaurantResult } from '../frontend/src/api/types.ts'
 import { ApiError, type Supabase } from './supabase.ts'
-import type { Reviews } from './reviews.ts'
+import type { RestaurantRatingRow, Reviews } from './reviews.ts'
 import type { Management } from './management.ts'
 import { readHoursCatalog, todayHours } from './hours.ts'
 
@@ -175,10 +175,13 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     })
   }
 
-  function restaurantCard(data: Awaited<ReturnType<typeof load>>, restaurant: Restaurant, menuPhoto?: string): RestaurantResult {
+  function restaurantCard(data: Awaited<ReturnType<typeof load>>, restaurant: Restaurant, menuPhoto?: string,
+    summary?: RestaurantRatingRow): RestaurantResult {
     return {
       restaurant: { ...restaurant, todayHours: todayHours(restaurant.hours, restaurant.overrides, data.seasons) },
-      rating: emptyRating, menuPhoto,
+      rating: summary ? { average: summary.rating, raters: summary.rater_count, reviewCount: summary.review_count } : emptyRating,
+      reviewItems: summary?.items,
+      menuPhoto,
       locationName: data.locations.find((location) => location.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
       categoryNames: data.foods.filter((food) => restaurant.categoryIds.includes(food.id)).map((food) => food.name),
     }
@@ -204,8 +207,12 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     },
     async homeStats() {
       const data = await snapshot()
-      const summaries = await reviews?.ratings(data.menus.map((menu) => menu.id))
-      const reviewCount = [...(summaries?.values() ?? [])].reduce((sum, row) => sum + row.review_count, 0)
+      const [summaries, restaurantSummaries] = await Promise.all([
+        reviews?.ratings(data.menus.map((menu) => menu.id)),
+        reviews?.restaurantRatings([...data.restaurantById.keys()]),
+      ])
+      const reviewCount = [...(summaries?.values() ?? []), ...(restaurantSummaries?.values() ?? [])]
+        .reduce((sum, row) => sum + row.review_count, 0)
       return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: reviewCount }
     },
     async listMenus(params: URLSearchParams, restaurantId?: number, compareType?: number) {
@@ -289,7 +296,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const data = await snapshot()
       const restaurant = data.restaurantById.get(id)
       if (!restaurant) throw missing()
-      return restaurantCard(data, restaurant)
+      const ratings = await reviews?.restaurantRatings([id])
+      return restaurantCard(data, restaurant, undefined, ratings?.get(id))
     },
     async listRestaurants(params: URLSearchParams) {
       const { page, page_size, offset } = readPage(params)
@@ -311,10 +319,12 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       rows.sort((a, b) => sort === 'name_asc' ? a.name.localeCompare(b.name, 'ko') || a.id - b.id : b.id - a.id)
       const shown = rows.slice(offset, offset + page_size)
       const imageIds = new Map(shown.map((row) => [row.id, data.menus.find((menu) => menu.restaurant_id === row.id && menu.photo_media_id)?.photo_media_id]))
-      const signed = await db.signedImages([...new Set([...imageIds.values()].filter((id) => id != null))])
-        .catch(() => new Map<string, string>())
+      const [signed, ratings] = await Promise.all([
+        db.signedImages([...new Set([...imageIds.values()].filter((id) => id != null))]).catch(() => new Map<string, string>()),
+        reviews?.restaurantRatings(shown.map((row) => row.id)),
+      ])
       return {
-        data: shown.map((row) => restaurantCard(data, row, signed.get(imageIds.get(row.id) ?? ''))),
+        data: shown.map((row) => restaurantCard(data, row, signed.get(imageIds.get(row.id) ?? ''), ratings?.get(row.id))),
         meta: { page, page_size, total: rows.length },
       }
     },

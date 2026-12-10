@@ -45,6 +45,7 @@ export interface RestaurantQuery {
 export interface RestaurantResult {
   restaurant: Restaurant
   rating: RatingSummary
+  reviewItems?: Record<string, { rating: number | null; rater_count: number }>
   locationName: string
   categoryNames: string[]
   menuPhoto?: string

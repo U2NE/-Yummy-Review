@@ -62,6 +62,12 @@ export function createManagement(db: Supabase) {
       }
       return db.rpc('hanip_change_menu_type', { p_id: id, p_name: name ?? null, p_delete: remove }, token)
     },
+    reply(id: number, action: 'create' | 'update' | 'remove', body: unknown, token?: string) {
+      if (action !== 'remove' && (typeof body !== 'string' || !body.trim() || [...body.trim()].length > 500)) {
+        throw new ApiError(422, 'INVALID_INPUT', '답글을 1자부터 500자까지 입력해 주세요.')
+      }
+      return db.rpc('hanip_change_owner_reply', { p_review_id: id, p_action: action, p_body: body }, token)
+    },
     async history(id: number, token: string | undefined) {
       const rows: unknown[] = []
       for (let offset = 0; ; offset += 100) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
@@ -8,6 +8,9 @@ import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog } from '../components/CorrectionDialog'
 import type { Restaurant, RestaurantHours } from '../types'
+import { hasLiveReviews } from '../api/reviews'
+import { hasLiveModeration } from '../api/moderation'
+import { useAccount } from '../lib/account'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -50,7 +53,9 @@ function hoursTable(r: Restaurant, season: RestaurantHours['season']) {
 
 export default function RestaurantPage() {
   const id = Number(useParams().id)
-  const [tab, setTab] = useState<'menus' | 'reviews' | 'hours'>('menus')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'menus' | 'reviews' | 'hours'>(() => params.get('tab') === 'reviews' ? 'reviews' : 'menus')
+  const { member } = useAccount()
   const [hoursSeason, setHoursSeason] = useState<RestaurantHours['season'] | null>(null)
   const [correction, setCorrection] = useState(false)
   const info = useAsync(() => api.getRestaurant(id), [id])
@@ -59,7 +64,7 @@ export default function RestaurantPage() {
 
   if (info.error) return <ErrorBox error={info.error} />
   if (!info.data) return <Loading />
-  const { restaurant: r, rating, locationName, categoryNames } = info.data
+  const { restaurant: r, rating, locationName, categoryNames, reviewItems } = info.data
   const today = todayInfo(r)
   const todayStr = todayKst()
 
@@ -167,10 +172,22 @@ export default function RestaurantPage() {
             <>
               <div className="mini-head">
                 <h2>가게에 대한 솔직한 이야기</h2>
-                <small>최신순</small>
+                {hasLiveReviews && <Link className="btn outline" to={`/write/restaurant/${r.id}`}>가게 리뷰 쓰기 ↗</Link>}
               </div>
+              {reviewItems && <div className="tagrow">
+                {[['청결', 'cleanliness_score'], ['서비스', 'service_score'], ['대기', 'waiting_score'], ['혼밥', 'solo_score'],
+                  ['분위기', 'atmosphere_score'], ['회전', 'turnover_score']].map(([label, key]) => {
+                  const item = reviewItems[key]
+                  return item && <span className="tag gray" key={key}>{label} {item.rating === null ? `${item.rater_count}명` : score1(item.rating)}</span>
+                })}
+              </div>}
+              {reviews.error && <ErrorBox error={reviews.error} />}
+              {!reviews.error && !reviews.data && <Loading />}
               {reviews.data?.length === 0 && <p className="muted">아직 가게 리뷰가 없어요.</p>}
-              {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv} onChanged={reviews.reload} />)}
+              {reviews.data?.map((rv) => <ReviewItem key={rv.id} review={rv}
+                onChanged={() => { reviews.reload(); info.reload() }}
+                onReported={hasLiveModeration && member?.writing_enabled && !rv.ownedByMe
+                  ? () => { reviews.reload(); info.reload() } : undefined} />)}
             </>
           )}
 

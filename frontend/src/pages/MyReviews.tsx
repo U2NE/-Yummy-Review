@@ -23,7 +23,9 @@ export default function MyReviews() {
           {reviews.data.length === 0 && <p>아직 작성한 리뷰가 없어요.</p>}
           {reviews.data.map((review) => (
             <div key={review.id}>
-              <Link className="inline-link" to={`/menus/${review.menuId}`}>메뉴 보기 →</Link>
+              {review.reviewType === 'menu'
+                ? <Link className="inline-link" to={`/menus/${review.menuId}`}>메뉴 보기 →</Link>
+                : <Link className="inline-link" to={`/restaurants/${review.restaurantId}`}>가게 보기 →</Link>}
               <ReviewItem review={review} onChanged={review.status === 'public' ? reviews.reload : undefined} />
               {review.status === 'hidden' && <div className="notice">{review.moderationStatus === 'temp_hidden' ? '신고 검토 중' : '운영팀 숨김 처리'}</div>}
               {review.status === 'deleted' && (

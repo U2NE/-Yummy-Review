@@ -46,6 +46,16 @@ interface RatingRow {
   portion_rating: number | null
 }
 
+export interface RestaurantRatingRow {
+  restaurant_id: string
+  review_count: number
+  rater_count: number
+  rating: number | null
+  items: Record<string, { rating: number | null; rater_count: number }>
+}
+
+const restaurantScoreKeys = new Set(['cleanliness_score', 'service_score', 'waiting_score', 'solo_score',
+  'atmosphere_score', 'turnover_score'])
 const writeFields = ['overall_score', 'taste_score', 'value_score', 'portion_score', 'comment', 'sponsored'] as const
 
 function score(value: unknown, optional = false) {
@@ -68,6 +78,42 @@ export function createReviews(db: Supabase) {
       return { data: result.items, meta: { page, page_size, total: result.total } }
     },
     get,
+    async listRestaurant(id: number, params: URLSearchParams, token?: string, managed = false) {
+      const { page, page_size, offset } = readPage(params)
+      if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
+      const result = await db.rpc<{ items: object[]; total: number }>('hanip_restaurant_reviews', {
+        p_restaurant_id: id, p_limit: page_size, p_offset: offset, p_managed: managed,
+      }, token)
+      return { data: result.items, meta: { page, page_size, total: result.total } }
+    },
+    async saveRestaurant(body: Record<string, unknown>, id: number | null, token?: string) {
+      const permitted = new Set(['review_type', 'overall_score', 'scores', 'comment', 'sponsored',
+        id === null ? 'restaurant_id' : 'expected_updated_at'])
+      const { scores, comment, expected_updated_at: expected, sponsored = false } = body
+      if (Object.keys(body).some((key) => !permitted.has(key))
+        || (scores != null && (typeof scores !== 'object' || Array.isArray(scores)))
+        || (comment != null && (typeof comment !== 'string' || [...comment].length > 1000))
+        || typeof sponsored !== 'boolean'
+        || (id !== null && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected))))) {
+        throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰 입력값을 확인해 주세요.')
+      }
+      const entries = Object.entries(scores ?? {})
+      if (entries.some(([key]) => !restaurantScoreKeys.has(key))) {
+        throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰의 항목별 점수를 확인해 주세요.')
+      }
+      return db.rpc('hanip_save_restaurant_review', { p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
+        p_review_id: id, p_expected_updated_at: expected ?? null, p_rating: score(body.overall_score),
+        p_scores: Object.fromEntries(entries.filter(([, value]) => value != null).map(([key, value]) => [key, score(value)])),
+        p_comment: comment ?? null, p_sponsored: sponsored }, token)
+    },
+    async restaurantRatings(ids: number[]) {
+      const ratings = new Map<number, RestaurantRatingRow>()
+      for (let start = 0; start < ids.length; start += 100) {
+        const rows = await db.rpc<RestaurantRatingRow[]>('hanip_restaurant_ratings', { p_ids: ids.slice(start, start + 100) })
+        for (const row of rows) ratings.set(Number(row.restaurant_id), row)
+      }
+      return ratings
+    },
     async drafts(params: URLSearchParams, token: string | undefined) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
@@ -100,12 +146,12 @@ export function createReviews(db: Supabase) {
     },
     deleteDraft: (id: number, token: string | undefined) => db.rpc('hanip_delete_draft', { p_draft_id: id }, token),
     async save(body: Record<string, unknown>, reviewId: number | null, token: string | undefined) {
-      const accepted = new Set<string>([...writeFields, reviewId === null ? 'menu_id' : 'expected_updated_at'])
+      const accepted = new Set<string>([...writeFields, 'review_type', reviewId === null ? 'menu_id' : 'expected_updated_at'])
       if (reviewId === null) {
         accepted.add('draft_id')
         accepted.add('expected_draft_updated_at')
       }
-      if (Object.keys(body).some((name) => !accepted.has(name))) {
+      if ((body.review_type !== undefined && body.review_type !== 'menu') || Object.keys(body).some((name) => !accepted.has(name))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰에서 변경할 수 없는 항목이 있어요.')
       }
       const { comment, sponsored = false, expected_updated_at: updatedAt } = body

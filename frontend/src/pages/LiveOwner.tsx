@@ -8,11 +8,12 @@ import { useAsync } from '../lib/useAsync'
 import { dotDate, dotDateTime, money, todayKst } from '../lib/format'
 import type { Id, Menu, Restaurant } from '../types'
 import OwnerHours from './OwnerHours'
+import OwnerReviews from './OwnerReviews'
 
 export default function LiveOwner() {
   const restaurants = useAsync(managementApi.restaurants, [])
   const [selected, setSelected] = useState<Id | null>(null)
-  const [tab, setTab] = useState<'menus' | 'hours'>('menus')
+  const [tab, setTab] = useState<'menus' | 'hours' | 'reviews'>('menus')
   if (restaurants.error) return <ErrorBox error={restaurants.error} />
   if (!restaurants.data) return <Loading />
   const restaurant = restaurants.data.find((item) => item.id === selected) ?? restaurants.data[0]
@@ -32,9 +33,11 @@ export default function LiveOwner() {
         <div className="tabbar" aria-label="가게 관리 항목">
           <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
           <button className={tab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>
+          <button className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>리뷰·답글</button>
         </div>
         {tab === 'menus' ? <OwnerMenus key={restaurant.id} restaurant={restaurant} />
-          : <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />}
+          : tab === 'hours' ? <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />
+            : <OwnerReviews key={restaurant.id} restaurantId={restaurant.id} />}
       </> : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
     </div>
   )

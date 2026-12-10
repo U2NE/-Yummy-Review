@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Id, MenuReview } from '../types'
+import type { Id, MenuReview, RestaurantReview, Review } from '../types'
 import type { MenuReviewInput } from './types'
 import { request, RequestError } from './request'
 
@@ -27,7 +27,11 @@ export interface Member {
 
 export interface ReviewRow {
   id: string
-  menu_id: string
+  menu_id: string | null
+  restaurant_id?: string | null
+  review_type?: 'menu' | 'restaurant'
+  restaurant_scores?: Record<string, number>
+  reply?: { body: string; created_at: string } | null
   nickname: string
   overall_score: number
   taste_score: number | null
@@ -67,22 +71,29 @@ export interface ReviewDraft {
   }
 }
 
-export function fromRow(row: ReviewRow): MenuReview {
+export function fromRow(row: ReviewRow): Review {
   const id = Number(row.id)
-  const menuId = Number(row.menu_id)
-  if (![id, menuId].every((value) => Number.isSafeInteger(value) && value > 0)) {
+  const target = Number(row.review_type === 'restaurant' ? row.restaurant_id : row.menu_id)
+  if (![id, target].every((value) => Number.isSafeInteger(value) && value > 0)) {
     throw new Error('지원하지 않는 리뷰 식별자예요.')
   }
-  return {
-    id, menuId, reviewType: 'menu', author: { nickname: row.nickname },
-    overallScore: row.overall_score, tasteScore: row.taste_score ?? undefined,
-    valueScore: row.value_score ?? undefined, portionScore: row.portion_score ?? undefined,
-    comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored, priceAtWrite: row.price_at_write,
+  const shared: Omit<MenuReview, 'menuId' | 'reviewType' | 'priceAtWrite'> = {
+    id, author: { nickname: row.nickname }, overallScore: row.overall_score,
+    comment: row.comment ?? undefined, photos: [], sponsored: row.sponsored,
     edited: row.is_edited, ownedByMe: row.owned_by_me, createdAt: row.created_at, updatedAt: row.updated_at,
     restorableUntil: row.restorable_until ?? undefined, moderationStatus: row.moderation_status,
     status: row.deleted_at || row.moderation_status === 'removed' ? 'deleted'
       : row.moderation_status && row.moderation_status !== 'published' ? 'hidden' : 'public',
+    reply: row.reply ? { authorName: '가게 관리자', body: row.reply.body, createdAt: row.reply.created_at } : undefined,
   }
+  if (row.review_type === 'restaurant') {
+    const scores = row.restaurant_scores
+    return { ...shared, reviewType: 'restaurant', restaurantId: target,
+      cleanlinessScore: scores?.cleanliness_score, serviceScore: scores?.service_score, waitScore: scores?.waiting_score,
+      soloScore: scores?.solo_score, atmosphereScore: scores?.atmosphere_score, turnoverScore: scores?.turnover_score }
+  }
+  return { ...shared, reviewType: 'menu', menuId: target, priceAtWrite: row.price_at_write,
+    tasteScore: row.taste_score ?? undefined, valueScore: row.value_score ?? undefined, portionScore: row.portion_score ?? undefined }
 }
 
 function call<T>(path: string, token?: string, method = 'GET', body?: object) {
@@ -105,7 +116,7 @@ export async function accountRequest<T>(path: string, method = 'GET', body?: obj
 
 async function list(path: string, signedIn: boolean) {
   let access = await token(signedIn)
-  const items: MenuReview[] = []
+  const items: Review[] = []
   for (let page = 1; ; page++) {
     const url = `${path}?page=${page}&page_size=100`
     const result = await call<ReviewPage>(url, access).catch((error: unknown) => {
@@ -127,7 +138,8 @@ function input(body: DraftInput) {
 
 export const reviewsApi = {
   me: async (access: string) => (await call<{ data: Member }>('/me', access)).data,
-  listForMenu: (id: Id) => list(`/menus/${id}/reviews`, false),
+  listForMenu: async (id: Id) => (await list(`/menus/${id}/reviews`, false)).filter((r): r is MenuReview => r.reviewType === 'menu'),
+  listForRestaurant: async (id: Id) => (await list(`/restaurants/${id}/reviews`, false)).filter((r): r is RestaurantReview => r.reviewType === 'restaurant'),
   listMine: () => list('/me/reviews', true),
   async getMine(id: Id) {
     return fromRow((await call<{ data: ReviewRow }>(`/me/reviews/${id}`, await token(true))).data)
@@ -147,6 +159,17 @@ export const reviewsApi = {
   },
   async restore(id: Id) {
     await call<{ data: ReviewRow }>(`/reviews/${id}/restore`, await token(true), 'POST')
+  },
+  async saveRestaurant(restaurantId: Id, input: {
+    overall_score: number; scores: Record<string, number>; comment?: string; sponsored: boolean
+  }, review?: RestaurantReview) {
+    const path = review ? `/reviews/${review.id}` : '/reviews'
+    await accountRequest(path, review ? 'PATCH' : 'POST', { ...input, review_type: 'restaurant',
+      ...(review ? { expected_updated_at: review.updatedAt } : { restaurant_id: String(restaurantId) }) })
+  },
+  async managedReviews(restaurantId: Id, page: number) {
+    const result = await accountRequest<ReviewPage>(`/manage/restaurants/${restaurantId}/reviews?page=${page}`)
+    return { data: result.data.map(fromRow), meta: result.meta }
   },
   async findDraft(id: Id) {
     return (await accountRequest<{ data: ReviewDraft[] }>(`/me/drafts?menu_id=${id}&page_size=1`)).data[0] ?? null

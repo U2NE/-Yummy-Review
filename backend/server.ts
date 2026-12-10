@@ -67,11 +67,17 @@ const server = createServer(async (request, response) => {
       if (method === 'GET' && resource === 'menus' && id && child === 'reviews') {
         return send(response, 200, await reviews.list(readId(id), url.searchParams, accessToken(request, false)))
       }
+      if (method === 'GET' && resource === 'restaurants' && id && child === 'reviews') {
+        return send(response, 200, await reviews.listRestaurant(readId(id), url.searchParams, accessToken(request, false)))
+      }
       if (resource === 'reviews') {
         const token = accessToken(request)
-        if (method === 'POST' && !id) return send(response, 201, { data: await reviews.save(await readJson(request), null, token) })
-        if (method === 'PATCH' && id && !child) {
-          return send(response, 200, { data: await reviews.save(await readJson(request), readId(id), token) })
+        if ((method === 'POST' && !id) || (method === 'PATCH' && id && !child)) {
+          const body = await readJson(request)
+          const reviewId = id ? readId(id) : null
+          const data = body.review_type === 'restaurant' ? await reviews.saveRestaurant(body, reviewId, token)
+            : await reviews.save(body, reviewId, token)
+          return send(response, method === 'POST' ? 201 : 200, { data })
         }
         if (method === 'DELETE' && id && !child) {
           await reviews.setDeleted(readId(id), true, token)
@@ -97,6 +103,15 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (reviews && id === 'restaurants' && extra === 'reviews' && method === 'GET') {
+        return send(response, 200, await reviews.listRestaurant(readId(child), url.searchParams, token, true))
+      }
+      if (reviews && id === 'reviews' && extra === 'reply' && (method === 'POST' || method === 'PATCH' || method === 'DELETE')) {
+        const data = await management.reply(readId(child), method === 'POST' ? 'create' : method === 'PATCH' ? 'update' : 'remove',
+          method === 'DELETE' ? null : (await readJson(request)).body, token)
+        if (method === 'DELETE') return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        return send(response, method === 'POST' ? 201 : 200, { data })
+      }
       if (hours && id === 'restaurants' && extra === 'hours') {
         const restaurantId = readId(child)
         await management.requireRestaurant(restaurantId, token)
