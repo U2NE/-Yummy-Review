@@ -14,6 +14,7 @@ import { createMenuContributions } from './menu-contributions.ts'
 import { createOwnerRequests } from './owner-requests.ts'
 import { createCategorySuggestions } from './category-suggestions.ts'
 import { createAppeals } from './appeals.ts'
+import { createAccountActions } from './account-actions.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -26,6 +27,7 @@ const management = process.env.HANIP_MANAGEMENT_ENABLED === 'true' ? createManag
 const hours = management && createHoursManagement(db)
 const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
 const appeals = moderation && createAppeals(db)
+const accountActions = moderation && createAccountActions(db)
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 const restaurantRequests = reviews && createRestaurantRequests(db)
@@ -297,6 +299,14 @@ const server = createServer(async (request, response) => {
       }
     }
     if (moderation) {
+      if (accountActions && id === 'account-actions' && !child && method === 'GET' && (resource === 'admin' || resource === 'me')) {
+        return send(response, 200, await accountActions.list(resource === 'admin', url.searchParams, accessToken(request)))
+      }
+      if (accountActions && resource === 'admin' && id === 'account-actions' && method === 'POST') {
+        const token = accessToken(request)
+        if (!child) return send(response, 201, { data: await accountActions.change(await readJson(request), token) })
+        if (extra === 'approve') return send(response, 200, { data: await accountActions.approve(readId(child), token) })
+      }
       if (appeals && resource === 'appeals' && !id && method === 'POST') {
         const token = accessToken(request)
         return send(response, 201, { data: await appeals.submit(await readJson(request), token) })

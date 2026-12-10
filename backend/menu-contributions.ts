@@ -1,6 +1,6 @@
 import { readId, readPage } from './catalog.ts'
 import { withReviewPhotos } from './review-media.ts'
-import { ApiError, validMediaId, type Supabase } from './supabase.ts'
+import { ApiError, validUuid, type Supabase } from './supabase.ts'
 
 const cuisines = new Set(['KOREAN', 'WESTERN', 'CHINESE', 'JAPANESE', 'SNACK', 'PUB', 'CAFE', 'OTHER'])
 
@@ -10,7 +10,7 @@ export function createMenuContributions(db: Supabase) {
       const { restaurant_id: restaurant, name, price_krw: price, cuisine_category: category, photo_id: photo } = input
       if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 100
         || typeof price !== 'number' || !Number.isSafeInteger(price) || price < 0 || price > 2_147_483_647
-        || typeof category !== 'string' || !cuisines.has(category) || !validMediaId(photo)) {
+        || typeof category !== 'string' || !cuisines.has(category) || !validUuid(photo)) {
         throw new ApiError(422, 'INVALID_INPUT', '메뉴 이름, 가격, 음식 분류와 사진을 확인해 주세요.')
       }
       return db.rpc<object>('hanip_contribute_menu', {

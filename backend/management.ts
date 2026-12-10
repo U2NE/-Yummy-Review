@@ -1,4 +1,4 @@
-import { ApiError, validMediaId, type Supabase } from './supabase.ts'
+import { ApiError, validUuid, type Supabase } from './supabase.ts'
 import type { SaleStatus } from '../frontend/src/types.ts'
 import { readId } from './catalog.ts'
 
@@ -61,7 +61,7 @@ export function createManagement(db: Supabase) {
     },
     changeManager(id: number, grant: boolean, input: Record<string, unknown>, token: string | undefined) {
       const { user_id: user, manager_role: role, phone_verified: verified, reason } = input
-      if (typeof user !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(user.trim())
+      if (typeof user !== 'string' || !validUuid(user.trim().toLowerCase())
         || (role !== 'owner' && role !== 'staff' && role !== 'contractor')
         || typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500) {
         throw new ApiError(422, 'INVALID_INPUT', '계정 ID, 권한과 처리 사유를 확인해 주세요.')
@@ -87,7 +87,7 @@ export function createManagement(db: Supabase) {
         || typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 2_147_483_647
         || (saleStatus !== 'on_sale' && saleStatus !== 'discontinued' && saleStatus !== 'unreleased' && saleStatus !== 'seasonal')
         || typeof soldout !== 'boolean' || (soldout && saleStatus !== 'on_sale' && saleStatus !== 'seasonal')
-        || (photo != null && !validMediaId(photo))
+        || (photo != null && !validUuid(photo))
         || (portion != null && (typeof portion !== 'string' || [...portion.trim()].length > 80))
         || (menuId !== null && (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))))
         || (category !== undefined && (typeof category !== 'string'

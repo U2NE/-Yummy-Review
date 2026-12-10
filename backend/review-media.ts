@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http'
-import { ApiError, reviewPhotoBucket, validMediaId, type Supabase } from './supabase.ts'
+import { ApiError, reviewPhotoBucket, validUuid, type Supabase } from './supabase.ts'
 
 const maxBytes = 10 * 1024 * 1024
 const imageTypes = new Map([['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp']])
@@ -43,7 +43,7 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
 
   async function cleanup() {
     const rows = await serverDb.rpc<{ id: string }[]>('hanip_claim_unused_review_media', {})
-    const ids = rows.map(({ id }) => id).filter(validMediaId)
+    const ids = rows.map(({ id }) => id).filter(validUuid)
     if (!ids.length) return
     await deleteObjects(ids)
     await serverDb.rpc('hanip_finish_review_media_cleanup', { p_ids: ids })
@@ -88,7 +88,7 @@ export function createReviewMedia(db: Supabase, serverDb: Supabase) {
 
 export function reviewPhotoIds(value: unknown) {
   if (value === undefined) return null
-  if (!Array.isArray(value) || value.length > 5 || new Set(value).size !== value.length || !value.every(validMediaId)) {
+  if (!Array.isArray(value) || value.length > 5 || new Set(value).size !== value.length || !value.every(validUuid)) {
     throw new ApiError(422, 'INVALID_REVIEW_PHOTOS', '사진을 중복 없이 5장까지 첨부해 주세요.')
   }
   return value as string[]

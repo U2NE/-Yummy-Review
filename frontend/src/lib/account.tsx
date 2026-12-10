@@ -50,6 +50,12 @@ export function RequireMember({ children, school = false }: { children: ReactNod
   if (!ready) return <Loading />
   if (error) return <div className="wrap page"><ErrorBox error={error} /></div>
   if (!signedIn || !member) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />
+  if (school && member.writing_suspended) {
+    return <div className="wrap page"><div className="panel">
+      <h1>작성 권한이 정지됐어요.</h1>
+      <Link className="inline-link" to="/me/account-actions">계정 조치와 사유 보기 →</Link>
+    </div></div>
+  }
   if (school && (!member.writing_enabled || !member.school_verified)) {
     return (
       <div className="wrap page">

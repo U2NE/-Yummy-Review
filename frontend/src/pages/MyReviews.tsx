@@ -27,6 +27,7 @@ export default function MyReviews() {
         {hasLiveManagement && <Link className="inline-link" to="/me/owner-requests">내 사장 연결 신청 →</Link>}
         {hasLiveManagement && <Link className="inline-link" to="/me/category-suggestions">내 분류 건의 →</Link>}
         {hasLiveModeration && <Link className="inline-link" to="/me/appeals">내 이의제기 →</Link>}
+        {hasLiveModeration && <Link className="inline-link" to="/me/account-actions">내 계정 조치 →</Link>}
         {hasLiveReviewMedia && <Link className="inline-link" to="/me/corrections">내 정정 제보 →</Link>}
       </div>
       {hasLiveManagement && member && <details className="panel">

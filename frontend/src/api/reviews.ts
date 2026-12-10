@@ -22,6 +22,7 @@ export interface Member {
   nickname: string
   school_verified: boolean
   writing_enabled: boolean
+  writing_suspended?: boolean
   is_server_admin?: boolean
   owner_restaurant_ids?: Id[]
   managed_restaurant_ids?: Id[]

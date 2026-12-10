@@ -11,7 +11,7 @@ export class ApiError extends Error {
 
 const PAGE_SIZE = 100
 export const reviewPhotoBucket = 'hanip-reviewed-photos'
-export const validMediaId = (value: unknown): value is string =>
+export const validUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
 const reviewErrors: Record<string, [number, string]> = {
   AUTH_REQUIRED: [401, '로그인해 주세요.'],
@@ -65,6 +65,12 @@ const reviewErrors: Record<string, [number, string]> = {
   APPEAL_EXISTS: [409, '이미 이 조치에 대한 이의제기를 보냈어요.'],
   APPEAL_RATE_LIMIT: [429, '이의제기를 많이 보냈어요. 다음 날 다시 시도해 주세요.'],
   APPEAL_ACTION_CHANGED: [409, '이후에 다른 조치가 이루어졌어요. 최신 처리 내역을 확인해 주세요.'],
+  ACCOUNT_SUSPENDED: [403, '운영팀의 결정으로 작성 권한이 정지됐어요.'],
+  ACCOUNT_ACTION_SELF: [403, '자신의 계정 정지를 요청하거나 승인할 수 없어요.'],
+  ACCOUNT_ACTION_UNCHANGED: [409, '현재 계정에 이미 적용된 상태예요.'],
+  ACCOUNT_ACTION_EXISTS: [409, '이 계정의 정지 요청이 이미 승인 대기 중이에요.'],
+  ACCOUNT_ACTION_ALREADY_APPROVED: [409, '이미 승인한 정지 요청이에요.'],
+  LAST_ACTIVE_ADMIN: [409, '마지막 유효 관리자의 권한은 회수할 수 없어요.'],
 }
 
 export function createSupabase(projectUrl: string, apiKey: string, defaultToken?: string) {
@@ -140,7 +146,7 @@ export function createSupabase(projectUrl: string, apiKey: string, defaultToken?
   async function signReviewPhotos(ids: string[], token?: string) {
     const photoUrls = new Map<string, string>()
     for (let offset = 0; offset < ids.length; offset += PAGE_SIZE) {
-      const paths = ids.slice(offset, offset + PAGE_SIZE).filter(validMediaId).map((id) => `${id}.webp`)
+      const paths = ids.slice(offset, offset + PAGE_SIZE).filter(validUuid).map((id) => `${id}.webp`)
       if (!paths.length) continue
       const result = await request<Array<{ path: string; signedURL?: string }>>(`/storage/v1/object/sign/${reviewPhotoBucket}`, {
         method: 'POST', body: JSON.stringify({ paths, expiresIn: 120 }),

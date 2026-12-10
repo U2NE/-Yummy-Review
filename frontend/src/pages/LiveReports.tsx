@@ -84,6 +84,7 @@ function ReportQueue() {
       <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>
       <Link className="inline-link" to="/admin/rating-holds">평점 집계 검토 →</Link>
       <Link className="inline-link" to="/admin/appeals">리뷰 이의제기 검토 →</Link>
+      <Link className="inline-link" to="/admin/account-actions">회원 권한·정지 관리 →</Link>
       {hasLiveReviewMedia && <Link className="inline-link" to="/admin/menu-contributions">메뉴 등록 검토 →</Link>}
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (

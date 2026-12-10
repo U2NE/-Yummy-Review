@@ -286,7 +286,7 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
             <textarea id="review-text" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="어떤 맛이었나요? 양이나 가격은 어땠는지도 궁금해요." />
           </div>
 
-          {hasLiveReviewMedia && <ReviewPhotoInput photos={photos} uploading={uploading} onUploading={setUploading}
+          {hasLiveReviewMedia && !member?.writing_suspended && <ReviewPhotoInput photos={photos} uploading={uploading} onUploading={setUploading}
             onChange={(value) => { setPhotos(value); setDirty(true) }} />}
 
           <label className="checkline">
@@ -294,14 +294,15 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
           </label>
           </fieldset>
 
-          {!publishedAllowed && <p className="notice">학교 이메일로 가입하고 인증하면 리뷰를 게시할 수 있어요. 작성 중인 내용은 임시 저장할 수 있어요.</p>}
+          {!publishedAllowed && <p className="notice">{member?.writing_suspended
+            ? '운영팀의 결정으로 작성 권한이 정지됐어요.' : '학교 이메일로 가입하고 인증하면 리뷰를 게시할 수 있어요. 작성 중인 내용은 임시 저장할 수 있어요.'}</p>}
           <div className="form-actions">
             <Link className="btn outline" to={`/menus/${m.id}`} onClick={(event) => {
               if (busy || uploading || (dirty && !window.confirm('저장하지 않은 작성 내용이 있어요. 나갈까요?'))) event.preventDefault()
             }}>
               취소
             </Link>
-            {hasLiveReviews && !editing && <button type="button" className="btn outline" disabled={busy || uploading} onClick={() => void saveDraft()}>임시 저장</button>}
+            {hasLiveReviews && !editing && !member?.writing_suspended && <button type="button" className="btn outline" disabled={busy || uploading} onClick={() => void saveDraft()}>임시 저장</button>}
             <button className="btn" disabled={busy || uploading || !publishedAllowed || score === null || (!hasLiveReviews && !editing && (!nickname.trim() || password.length < 4))}>
               {editing ? '수정 저장하기 ↗' : '리뷰 등록하기 ↗'}
             </button>
