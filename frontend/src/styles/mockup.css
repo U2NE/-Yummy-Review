@@ -115,3 +115,9 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .instagram-photo{margin:0 0 20px;width:100%;max-width:460px}
 .instagram-photo iframe{display:block;width:100%;aspect-ratio:7/10;min-height:420px;max-height:655px;border:0;border-radius:14px;background:#fff}
 .instagram-photo figcaption{margin-top:10px}
+.hours-editor{display:grid;gap:18px}
+.hours-fields{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:12px;border:1px solid var(--hanip-border,#c5c9b7);border-radius:10px}
+.hours-fields label{display:flex;align-items:center;gap:6px}
+.catalog-constraints{align-items:center;margin-top:12px}
+.catalog-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:inherit}
+.catalog-price input{width:105px;padding:7px 8px;border:1px solid currentColor;border-radius:8px}

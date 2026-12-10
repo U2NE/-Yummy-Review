@@ -11,13 +11,21 @@ import type { Restaurant, RestaurantHours } from '../types'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
-const slotText = (slots: RestaurantHours[]) => slots.map((s) => `${s.opensAt} – ${s.closesAt}`).join(' / ')
+const slotText = (slots: Array<Pick<RestaurantHours, 'opensAt' | 'closesAt' | 'closesNextDay'>>) =>
+  slots.map((s) => `${s.opensAt} – ${s.closesNextDay ? '다음 날 ' : ''}${s.closesAt}`).join(' / ')
 
 /** S-05: 오늘 영업 여부. 날짜별 예외가 정기 영업시간보다 우선한다. */
 function todayInfo(r: Restaurant) {
   const today = todayKst()
   const override = r.overrides.find((o) => o.serviceDate === today)
   if (r.status === 'closed_permanently') return { open: false, label: '폐업', hours: '' }
+  if (r.todayHours) {
+    const info = r.todayHours
+    return { open: info.status === 'open',
+      label: info.override === 'closed' ? '임시 휴무' : info.status === 'open' ? '영업 중'
+        : info.status === 'unknown' ? '영업시간 정보 없음' : info.intervals.length ? '영업시간 외' : '휴무일',
+      hours: slotText(info.intervals) + (info.override === 'hours' ? ' (오늘만)' : '') }
+  }
   if (override) {
     return override.isClosed
       ? { open: false, label: '임시 휴무', hours: '' }
@@ -29,12 +37,13 @@ function todayInfo(r: Restaurant) {
   return slots.length ? { open: true, label: '영업일', hours: slotText(slots) } : { open: false, label: '휴무일', hours: '' }
 }
 
-function hoursTable(r: Restaurant) {
+function hoursTable(r: Restaurant, season: RestaurantHours['season']) {
   const rows: Array<[string, string]> = []
+  const hours = r.hours.filter((slot) => slot.season === season)
   for (let d = 1; d <= 7; d++) {
     const wd = d % 7
-    const slots = r.hours.filter((h) => h.season === 'semester' && h.weekday === wd)
-    rows.push([`${WEEKDAYS[wd]}요일`, slots.length ? slotText(slots) : r.hours.length ? '정기 휴무' : '정보 없음'])
+    const slots = hours.filter((h) => h.weekday === wd)
+    rows.push([`${WEEKDAYS[wd]}요일`, slots.length ? slotText(slots) : hours.length ? '정기 휴무' : '정보 없음'])
   }
   return rows
 }
@@ -42,6 +51,7 @@ function hoursTable(r: Restaurant) {
 export default function RestaurantPage() {
   const id = Number(useParams().id)
   const [tab, setTab] = useState<'menus' | 'reviews' | 'hours'>('menus')
+  const [hoursSeason, setHoursSeason] = useState<RestaurantHours['season'] | null>(null)
   const [correction, setCorrection] = useState(false)
   const info = useAsync(() => api.getRestaurant(id), [id])
   const menus = useAsync(() => api.listRestaurantMenus(id), [id])
@@ -166,9 +176,14 @@ export default function RestaurantPage() {
 
           {tab === 'hours' && (
             <div className="panel">
-              <h2>학기 중 정기 영업시간</h2>
+              <div className="mini-head"><h2>정기 영업시간</h2>
+                <label>기간 <select value={hoursSeason ?? r.todayHours?.season ?? 'semester'}
+                  onChange={(event) => setHoursSeason(event.target.value as RestaurantHours['season'])}>
+                  <option value="semester">학기 중</option><option value="vacation">방학 중</option>
+                </select></label>
+              </div>
               <dl className="info-grid">
-                {hoursTable(r).map(([d, h]) => (
+                {hoursTable(r, hoursSeason ?? r.todayHours?.season ?? 'semester').map(([d, h]) => (
                   <span key={d} style={{ display: 'contents' }}>
                     <dt>{d}</dt>
                     <dd>{h}</dd>
@@ -199,8 +214,6 @@ export default function RestaurantPage() {
               <dd>{dotDate(r.infoVerifiedAt)}</dd>
             </dl>
             {r.hours.length > 0 && <div className="notice">
-              학기 중 영업시간입니다.
-              <br />
               임시 휴무 등 당일 예외가 우선 적용됩니다.
             </div>}
             <div className="map" aria-label="가게 위치를 표시한 약도">

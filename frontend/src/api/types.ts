@@ -26,6 +26,9 @@ export interface MenuQuery {
   q?: string
   categoryId?: Id
   locationId?: Id
+  openNow?: boolean
+  maxPrice?: number
+  excludeSoldout?: boolean
   sort?: MenuSort
 }
 
@@ -33,6 +36,7 @@ export interface RestaurantQuery {
   q?: string
   categoryId?: Id
   locationId?: Id
+  openNow?: boolean
   sort?: 'latest' | 'name'
 }
 

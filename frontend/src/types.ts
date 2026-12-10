@@ -41,6 +41,15 @@ export interface DayOverride {
   isClosed: boolean
   opensAt?: string
   closesAt?: string
+  closesNextDay?: boolean
+}
+
+export interface TodayHours {
+  date: IsoDate
+  season: RestaurantHours['season']
+  status: 'open' | 'closed' | 'unknown'
+  override: 'closed' | 'hours' | null
+  intervals: Array<Pick<RestaurantHours, 'opensAt' | 'closesAt' | 'closesNextDay'>>
 }
 
 export type RestaurantStatus = 'open' | 'closed_permanently'
@@ -60,6 +69,8 @@ export interface Restaurant {
   infoVerifiedAt: IsoDate | null // R-15 영업 정보 마지막 확인일
   hours: RestaurantHours[]
   overrides: DayOverride[]
+  todayHours?: TodayHours
+  hoursVerifiedAt?: IsoDateTime | null
   images: string[]
   catalogSourceUrl?: string
   photoSourceUrl?: string

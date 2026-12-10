@@ -6,10 +6,12 @@ import { Breadcrumbs } from '../components/ui'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, dotDateTime, money, todayKst } from '../lib/format'
 import type { Id, Menu, Restaurant } from '../types'
+import OwnerHours from './OwnerHours'
 
 export default function LiveOwner() {
   const restaurants = useAsync(managementApi.restaurants, [])
   const [selected, setSelected] = useState<Id | null>(null)
+  const [tab, setTab] = useState<'menus' | 'hours'>('menus')
   if (restaurants.error) return <ErrorBox error={restaurants.error} />
   if (!restaurants.data) return <Loading />
   const restaurant = restaurants.data.find((item) => item.id === selected) ?? restaurants.data[0]
@@ -25,9 +27,14 @@ export default function LiveOwner() {
           </select></label>
         )}
       </div>
-      {restaurant
-        ? <OwnerMenus key={restaurant.id} restaurant={restaurant} />
-        : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
+      {restaurant ? <>
+        <div className="tabbar" aria-label="가게 관리 항목">
+          <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
+          <button className={tab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>
+        </div>
+        {tab === 'menus' ? <OwnerMenus key={restaurant.id} restaurant={restaurant} />
+          : <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />}
+      </> : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
     </div>
   )
 }

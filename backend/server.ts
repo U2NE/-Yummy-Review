@@ -6,6 +6,7 @@ import { accessToken, createReviews, readJson } from './reviews.ts'
 import { createManagement } from './management.ts'
 import { existingAccount } from './account.ts'
 import { createModeration } from './moderation.ts'
+import { createHoursManagement } from './hours.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -15,6 +16,7 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 const db = createSupabase(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
 const reviews = process.env.HANIP_REVIEWS_ENABLED === 'true' ? createReviews(db) : undefined
 const management = process.env.HANIP_MANAGEMENT_ENABLED === 'true' ? createManagement(db) : undefined
+const hours = management && createHoursManagement(db)
 const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
@@ -28,9 +30,10 @@ const server = createServer(async (request, response) => {
   const requestId = randomUUID()
   try {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    const [, api, version, resource, id, child, extra, overflow] = url.pathname.split('/')
+    const [, api, version, resource, id, child, extra, date, overflow] = url.pathname.split('/')
     const method = request.method
-    if (api !== 'api' || version !== 'v1' || overflow !== undefined
+    const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
+    if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage')) && !(moderation && resource === 'admin'))) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
     }
@@ -81,6 +84,30 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (hours && id === 'restaurants' && extra === 'hours') {
+        const restaurantId = readId(child)
+        await management.requireRestaurant(restaurantId, token)
+        if (method === 'PUT') {
+          await hours.replace(restaurantId, await readJson(request), token)
+          catalog.invalidate()
+        }
+        if (method === 'GET' || method === 'PUT') {
+          const { restaurant } = await catalog.restaurant(restaurantId)
+          return send(response, 200, { data: { slots: restaurant.hours, overrides: restaurant.overrides,
+            verified_at: restaurant.hoursVerifiedAt } })
+        }
+      }
+      if (hours && overrideRoute && date && (method === 'PUT' || method === 'DELETE')) {
+        const restaurantId = readId(child)
+        await management.requireRestaurant(restaurantId, token)
+        await hours.override(restaurantId, date, method === 'PUT'
+          ? await readJson(request)
+          : { remove: true, expected_verified_at: url.searchParams.get('expected_verified_at') }, token)
+        catalog.invalidate()
+        if (method === 'DELETE') return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        const { restaurant } = await catalog.restaurant(restaurantId)
+        return send(response, 200, { data: { overrides: restaurant.overrides, verified_at: restaurant.hoursVerifiedAt } })
+      }
       if (method === 'POST' && id === 'restaurants' && extra === 'menus') {
         const result = await management.save(readId(child), null, await readJson(request), token)
         catalog.invalidate()
@@ -94,6 +121,15 @@ const server = createServer(async (request, response) => {
       const result = await management.save(null, readId(child), await readJson(request), accessToken(request))
       catalog.invalidate()
       return send(response, 200, { data: result })
+    }
+    if (management && hours && resource === 'admin' && id === 'service-seasons' && !child && (method === 'GET' || method === 'PUT')) {
+      const token = accessToken(request)
+      if (!(await management.access(token)).is_server_admin) throw new ApiError(403, 'FORBIDDEN', '서비스 관리자만 변경할 수 있어요.')
+      if (method === 'PUT') {
+        await hours.replaceSeasons(await readJson(request), token)
+        catalog.invalidate()
+      }
+      return send(response, 200, { data: await catalog.seasons() })
     }
     if (moderation) {
       if (method === 'POST' && resource === 'reports' && !id) {

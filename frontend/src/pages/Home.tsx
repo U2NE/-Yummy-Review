@@ -18,6 +18,10 @@ export default function Home() {
   const restaurantMode = isLive && params.get('mode') === 'restaurants'
   const locationId = searchId(params.get('location'))
   const categoryId = searchId(params.get('food'))
+  const openNow = isLive && params.get('open') === '1'
+  const excludeSoldout = isLive && params.get('in_stock') === '1'
+  const rawPrice = params.get('max_price')
+  const maxPrice = isLive && rawPrice && /^\d+$/.test(rawPrice) && Number(rawPrice) <= 2147483647 ? Number(rawPrice) : undefined
   const q = params.get('q')?.trim().slice(0, 100) ?? ''
   const requestedSort = params.get('sort')
   const menuSorts: MenuSort[] = isLive ? ['latest', 'price'] : ['rating', 'price', 'reviews']
@@ -38,10 +42,10 @@ export default function Home() {
   const stats = useAsync(() => api.getHomeStats(), [])
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
-  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, sort: menuSort }),
-    [restaurantMode, q, categoryId, locationId, menuSort])
-  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, sort: restaurantSort }) : Promise.resolve([]),
-    [restaurantMode, q, categoryId, locationId, restaurantSort])
+  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice, excludeSoldout, sort: menuSort }),
+    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, excludeSoldout, menuSort])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, sort: restaurantSort }) : Promise.resolve([]),
+    [restaurantMode, q, categoryId, locationId, openNow, restaurantSort])
   const visible = restaurantMode ? restaurants : menus
   const featured = useAsync(async () => isLive
     ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
@@ -187,6 +191,25 @@ export default function Home() {
               </>}
             </select>
           </div>
+          {isLive && <div className="filters catalog-constraints">
+            <label className="chip"><input type="checkbox" checked={openNow}
+              onChange={(event) => updateQuery({ open: event.target.checked ? 1 : undefined })} /> 지금 영업 중</label>
+            {!restaurantMode && <>
+              <label className="chip"><input type="checkbox" checked={excludeSoldout}
+                onChange={(event) => updateQuery({ in_stock: event.target.checked ? 1 : undefined })} /> 오늘 품절 제외</label>
+              <form className="catalog-price" onSubmit={(event) => {
+                event.preventDefault()
+                const price = new FormData(event.currentTarget).get('price')
+                updateQuery({ max_price: typeof price === 'string' ? price : undefined })
+              }}>
+                <label>가격 상한 <input key={maxPrice} name="price" type="number" min={0} max={2147483647} step={1}
+                  defaultValue={maxPrice} placeholder="원" /></label>
+                <button className="chip" type="submit">적용</button>
+              </form>
+            </>}
+            {(openNow || maxPrice !== undefined || excludeSoldout) &&
+              <button className="chip" onClick={() => updateQuery({ open: undefined, in_stock: undefined, max_price: undefined })}>조건 초기화</button>}
+          </div>}
           <div className="menu-grid">
             {!visible.error && !visible.data && <div className="empty" role="status">불러오는 중…</div>}
             {visible.error && <div className="empty" role="alert">{visible.error.message}{' '}

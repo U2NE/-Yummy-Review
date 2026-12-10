@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { hasLiveManagement } from '../api/management'
 import { moderationActions, moderationApi, reportReasons, type Action } from '../api/moderation'
 import { ReviewItem } from '../components/ReviewItem'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
@@ -54,6 +56,7 @@ function ReportQueue() {
     <div className="wrap page">
       <Breadcrumbs items={[{ label: '신고 검토' }]} />
       <h1>신고 검토</h1>
+      {hasLiveManagement && <Link className="inline-link" to="/admin/service-seasons">학기·방학 운영 기간 →</Link>}
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (
         <>
           {!queue.data.length && <p>이 페이지에 미처리 신고가 없어요.</p>}

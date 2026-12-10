@@ -1,4 +1,4 @@
-import type { Id, Menu, Restaurant } from '../types'
+import type { DayOverride, Id, Menu, Restaurant, RestaurantHours } from '../types'
 import { accountRequest, hasLiveReviews } from './reviews'
 
 export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
@@ -27,6 +27,18 @@ interface PriceChange {
   actor_name: string
 }
 
+export interface HoursSnapshot {
+  slots: RestaurantHours[]
+  overrides: DayOverride[]
+  verified_at: string | null
+}
+
+export interface ServicePeriod {
+  start_date: string
+  end_date: string
+  season: RestaurantHours['season']
+}
+
 export const managementApi = {
   async restaurants() {
     return (await accountRequest<{ data: Restaurant[] }>('/owner/restaurants')).data
@@ -40,5 +52,30 @@ export const managementApi = {
   },
   async history(id: Id) {
     return (await accountRequest<{ data: PriceChange[] }>(`/manage/menus/${id}/price-history`)).data
+  },
+  async hours(id: Id) {
+    return (await accountRequest<{ data: HoursSnapshot }>(`/manage/restaurants/${id}/hours`)).data
+  },
+  async replaceHours(id: Id, season: RestaurantHours['season'], slots: RestaurantHours[], expectedVerifiedAt: string | null) {
+    return accountRequest(`/manage/restaurants/${id}/hours`, 'PUT', { season, expected_verified_at: expectedVerifiedAt,
+      slots: slots.map(({ weekday, slotNo, opensAt, closesAt, closesNextDay }) => ({
+        weekday, slot_no: slotNo, opens_at: opensAt, closes_at: closesAt, closes_next_day: closesNextDay,
+      })) })
+  },
+  async changeOverride(id: Id, data: DayOverride, expectedVerifiedAt: string | null) {
+    return accountRequest(`/manage/restaurants/${id}/overrides/${data.serviceDate}`, 'PUT', {
+      is_closed: data.isClosed, opens_at: data.opensAt, closes_at: data.closesAt,
+      closes_next_day: data.closesNextDay ?? false, expected_verified_at: expectedVerifiedAt,
+    })
+  },
+  async removeOverride(id: Id, date: string, expectedVerifiedAt: string | null) {
+    const query = expectedVerifiedAt ? `?expected_verified_at=${encodeURIComponent(expectedVerifiedAt)}` : ''
+    return accountRequest(`/manage/restaurants/${id}/overrides/${date}${query}`, 'DELETE')
+  },
+  async periods() {
+    return (await accountRequest<{ data: ServicePeriod[] }>('/admin/service-seasons')).data
+  },
+  async replacePeriods(periods: ServicePeriod[]) {
+    return accountRequest('/admin/service-seasons', 'PUT', { periods })
   },
 }
