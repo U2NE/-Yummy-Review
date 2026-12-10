@@ -98,6 +98,7 @@ const server = createServer(async (request, response) => {
     if (resource === 'home-stats' && !id) return send(response, 200, { data: await catalog.homeStats() })
     if (resource === 'menus' && !id) return send(response, 200, await catalog.listMenus(url.searchParams))
     if (resource === 'menus' && id && !child) return send(response, 200, { data: await catalog.menu(readId(id)) })
+    if (resource === 'restaurants' && !id) return send(response, 200, await catalog.listRestaurants(url.searchParams))
     if (resource === 'restaurants' && id && !child) return send(response, 200, { data: await catalog.restaurant(readId(id)) })
     if (resource === 'restaurants' && id && child === 'menus') {
       return send(response, 200, await catalog.listMenus(url.searchParams, readId(id)))

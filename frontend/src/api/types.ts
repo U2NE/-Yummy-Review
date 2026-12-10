@@ -18,7 +18,7 @@ import type {
   Review,
   SaleStatus,
   StaffUser,
-} from '../types'
+} from '../types.ts'
 
 export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest'
 
@@ -27,6 +27,21 @@ export interface MenuQuery {
   categoryId?: Id
   locationId?: Id
   sort?: MenuSort
+}
+
+export interface RestaurantQuery {
+  q?: string
+  categoryId?: Id
+  locationId?: Id
+  sort?: 'latest' | 'name'
+}
+
+export interface RestaurantResult {
+  restaurant: Restaurant
+  rating: RatingSummary
+  locationName: string
+  categoryNames: string[]
+  menuPhoto?: string
 }
 
 /** 리뷰 본문 (작성·수정 공통) */
@@ -90,9 +105,10 @@ export interface HanipApi {
 
   // 일반 사용자 조회 (S-03~S-08)
   listMenus(query: MenuQuery): Promise<MenuListItem[]>
+  listRestaurants(query: RestaurantQuery): Promise<RestaurantResult[]>
   getMenu(id: Id): Promise<MenuDetail>
   listMenuReviews(menuId: Id): Promise<MenuReview[]>
-  getRestaurant(id: Id): Promise<{ restaurant: Restaurant; rating: RatingSummary; locationName: string; categoryNames: string[] }>
+  getRestaurant(id: Id): Promise<RestaurantResult>
   listRestaurantMenus(restaurantId: Id): Promise<MenuListItem[]>
   listRestaurantReviews(restaurantId: Id): Promise<RestaurantReview[]>
   listSameTypeMenus(menuTypeId: Id): Promise<MenuDetail[]>

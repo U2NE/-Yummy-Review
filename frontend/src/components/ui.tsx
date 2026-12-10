@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import type { MenuListItem, RatingSummary } from '../types'
+import type { RestaurantResult } from '../api/types'
 import { money, score1, starString } from '../lib/format'
 
 export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
@@ -68,6 +69,24 @@ export function MenuCard({ item }: { item: MenuListItem }) {
           </span>
           <span className="more">자세히 보기 ↗</span>
         </div>
+      </div>
+    </Link>
+  )
+}
+
+export function RestaurantCard({ item }: { item: RestaurantResult }) {
+  const { restaurant, menuPhoto, locationName, categoryNames } = item
+  return (
+    <Link className="menu-card" to={`/restaurants/${restaurant.id}`}>
+      <div className="cover">
+        <img src={menuPhoto ?? '/favicon.svg'} alt={menuPhoto ? `${restaurant.name} 메뉴 사진` : ''} />
+        <div className="cover-tags">{categoryNames.map((name) => <span key={name} className="tag">{name}</span>)}</div>
+      </div>
+      <div className="card-body">
+        <div className="place-line">⌖ {locationName}</div>
+        <div className="card-title"><h3>{restaurant.name}</h3></div>
+        {restaurant.address && <p>{restaurant.address}</p>}
+        <div className="card-bottom"><span className="more">가게 메뉴 보기 ↗</span></div>
       </div>
     </Link>
   )

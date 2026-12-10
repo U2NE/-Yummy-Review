@@ -114,6 +114,17 @@ export const mockApi: HanipApi = {
 
   getMenu: async (id) => delay(detail(findMenu(id))),
 
+  async listRestaurants({ q, locationId, categoryId, sort = 'latest' }) {
+    const needle = q?.trim().toLocaleLowerCase('ko')
+    const rows = db.restaurants.filter((restaurant) =>
+      (!needle || restaurant.name.toLocaleLowerCase('ko').includes(needle))
+      && (locationId === undefined || restaurant.locationCategoryId === locationId)
+      && (categoryId === undefined || restaurant.categoryIds.includes(categoryId)),
+    )
+    rows.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name, 'ko') || a.id - b.id : b.id - a.id)
+    return Promise.all(rows.map((restaurant) => mockApi.getRestaurant(restaurant.id)))
+  },
+
   listMenuReviews: async (menuId) =>
     delay(
       db.menuReviews

@@ -1,25 +1,48 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, isLive, type MenuSort } from '../api'
 import { hasLiveReviews } from '../api/reviews'
 import { useAsync } from '../lib/useAsync'
-import { MenuCard } from '../components/ui'
+import { MenuCard, RestaurantCard } from '../components/ui'
 import bowl from '../assets/images/bowl.jpg'
 import noodles from '../assets/images/noodles.jpg'
 import cutlet from '../assets/images/cutlet.jpg'
 
+function searchId(value: string | null) {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
 export default function Home() {
-  const [locationId, setLocationId] = useState<number | undefined>()
-  const [categoryId, setCategoryId] = useState<number | undefined>()
-  const [sort, setSort] = useState<MenuSort>(isLive ? 'latest' : 'rating')
-  const [q, setQ] = useState('')
-  const [draft, setDraft] = useState('')
+  const [params, setParams] = useSearchParams()
+  const restaurantMode = isLive && params.get('mode') === 'restaurants'
+  const locationId = searchId(params.get('location'))
+  const categoryId = searchId(params.get('food'))
+  const q = params.get('q')?.trim().slice(0, 100) ?? ''
+  const requestedSort = params.get('sort')
+  const menuSorts: MenuSort[] = isLive ? ['latest', 'price'] : ['rating', 'price', 'reviews']
+  if (hasLiveReviews) menuSorts.push('rating', 'reviews')
+  const menuSort = menuSorts.includes(requestedSort as MenuSort) ? requestedSort as MenuSort : menuSorts[0]
+  const restaurantSort = requestedSort === 'name' ? 'name' : 'latest'
   const catalog = useRef<HTMLElement>(null)
+
+  function updateQuery(values: Record<string, string | number | undefined>) {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined || value === '') next.delete(key)
+      else next.set(key, String(value))
+    }
+    setParams(next)
+  }
 
   const stats = useAsync(() => api.getHomeStats(), [])
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
-  const menus = useAsync(() => api.listMenus({ q, categoryId, locationId, sort }), [q, categoryId, locationId, sort])
+  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, sort: menuSort }),
+    [restaurantMode, q, categoryId, locationId, menuSort])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, sort: restaurantSort }) : Promise.resolve([]),
+    [restaurantMode, q, categoryId, locationId, restaurantSort])
+  const visible = restaurantMode ? restaurants : menus
   const featured = useAsync(async () => isLive
     ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
     : [], [])
@@ -45,12 +68,12 @@ export default function Home() {
             className="search"
             onSubmit={(e) => {
               e.preventDefault()
-              setQ(draft.trim())
+              updateQuery({ q: String(new FormData(e.currentTarget).get('q') ?? '').trim() })
               catalog.current?.scrollIntoView({ behavior: 'smooth' })
             }}
           >
             <span>⌕</span>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="메뉴 또는 가게 검색" placeholder="먹고 싶은 메뉴나 가게를 검색해 보세요" />
+            <input key={q} defaultValue={q} name="q" maxLength={100} aria-label="메뉴 또는 가게 검색" placeholder="먹고 싶은 메뉴나 가게를 검색해 보세요" />
             <button className="btn">찾아보기</button>
           </form>
           <div className="hero-metrics">
@@ -127,36 +150,52 @@ export default function Home() {
               <h2>오늘 뭐 먹지?</h2>
             </div>
             <div className="segmented">
-              <button className={locationId == null ? 'active' : ''} onClick={() => setLocationId(undefined)}>
+              <button className={locationId == null ? 'active' : ''} onClick={() => updateQuery({ location: undefined })}>
                 전체 장소
               </button>
               {locations.data?.map((l) => (
-                <button key={l.id} className={locationId === l.id ? 'active' : ''} onClick={() => setLocationId(l.id)}>
+                <button key={l.id} className={locationId === l.id ? 'active' : ''} onClick={() => updateQuery({ location: l.id })}>
                   {l.name}
                 </button>
               ))}
             </div>
           </div>
+          {isLive && <div className="tabbar" role="group" aria-label="검색 대상">
+            <button className={!restaurantMode ? 'active' : ''} aria-pressed={!restaurantMode}
+              onClick={() => { if (restaurantMode) updateQuery({ mode: undefined, sort: undefined }) }}>메뉴</button>
+            <button className={restaurantMode ? 'active' : ''} aria-pressed={restaurantMode}
+              onClick={() => { if (!restaurantMode) updateQuery({ mode: 'restaurants', sort: undefined }) }}>가게</button>
+          </div>}
           <div className="filters">
-            <button className={`chip ${categoryId == null ? 'active' : ''}`} onClick={() => setCategoryId(undefined)}>
+            <button className={`chip ${categoryId == null ? 'active' : ''}`} onClick={() => updateQuery({ food: undefined })}>
               전체
             </button>
             {categories.data?.map((c) => (
-              <button key={c.id} className={`chip ${categoryId === c.id ? 'active' : ''}`} onClick={() => setCategoryId(c.id)}>
+              <button key={c.id} className={`chip ${categoryId === c.id ? 'active' : ''}`} onClick={() => updateQuery({ food: c.id })}>
                 {c.name}
               </button>
             ))}
-            <select className="sort" aria-label="메뉴 정렬" value={sort} onChange={(e) => setSort(e.target.value as MenuSort)}>
-              {isLive && <option value="latest">최근 등록 순</option>}
-              {(!isLive || hasLiveReviews) && <option value="rating">평점 높은 순</option>}
-              <option value="price">가격 낮은 순</option>
-              {(!isLive || hasLiveReviews) && <option value="reviews">리뷰 많은 순</option>}
+            <select className="sort" aria-label={restaurantMode ? '가게 정렬' : '메뉴 정렬'}
+              value={restaurantMode ? restaurantSort : menuSort} onChange={(e) => updateQuery({ sort: e.target.value })}>
+              {restaurantMode ? <>
+                <option value="latest">최근 등록 순</option><option value="name">가게 이름 순</option>
+              </> : <>
+                {isLive && <option value="latest">최근 등록 순</option>}
+                {(!isLive || hasLiveReviews) && <option value="rating">평점 높은 순</option>}
+                <option value="price">가격 낮은 순</option>
+                {(!isLive || hasLiveReviews) && <option value="reviews">리뷰 많은 순</option>}
+              </>}
             </select>
           </div>
           <div className="menu-grid">
-            {menus.error && <div className="empty">{menus.error.message}</div>}
-            {menus.data?.length === 0 && <div className="empty">찾으시는 메뉴가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
-            {menus.data?.map((it) => <MenuCard key={it.menu.id} item={it} />)}
+            {!visible.error && !visible.data && <div className="empty" role="status">불러오는 중…</div>}
+            {visible.error && <div className="empty" role="alert">{visible.error.message}{' '}
+              <button className="text-btn" onClick={visible.reload}>다시 시도</button>
+            </div>}
+            {visible.data?.length === 0 && <div className="empty">검색 결과가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
+            {restaurantMode
+              ? restaurants.data?.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
+              : menus.data?.map((item) => <MenuCard key={item.menu.id} item={item} />)}
           </div>
           {!isLive && <div className="catalog-note">가게 평점과 메뉴 평점은 따로 보여요. 3명 미만의 평가는 인원만 표시합니다.</div>}
         </div>

@@ -1,5 +1,5 @@
 import type { FoodCategory, LocationCategory, MenuDetail, MenuListItem } from '../types'
-import type { HanipApi, MenuSort } from './types'
+import type { HanipApi, MenuSort, RestaurantResult } from './types'
 import { request } from './request'
 import { hasLiveReviews, reviewsApi } from './reviews'
 
@@ -23,21 +23,25 @@ export function createHttpApi(base: string): HanipApi {
     return categoryRequest
   }
 
-  async function menus(path: string, query: URLSearchParams) {
-    const items: MenuListItem[] = []
+  async function collect<T>(path: string, query: URLSearchParams, rowId: (row: T) => number) {
+    const items: T[] = []
     const seen = new Set<number>()
     query.set('page_size', '100')
     for (let page = 1; ; page++) {
       query.set('page', String(page))
-      const result = await get<Page<MenuListItem>>(`${path}?${query}`)
+      const result = await get<Page<T>>(`${path}?${query}`)
       for (const item of result.data) {
-        if (seen.has(item.menu.id)) continue
-        seen.add(item.menu.id)
-        items.push(cover(item))
+        const id = rowId(item)
+        if (seen.has(id)) continue
+        seen.add(id)
+        items.push(item)
       }
       if (!result.data.length || result.meta.page * result.meta.page_size >= result.meta.total) return items
     }
   }
+
+  const menus = async (path: string, query: URLSearchParams) =>
+    (await collect<MenuListItem>(path, query, (item) => item.menu.id)).map(cover)
 
   return {
     getSession: async () => null, login: unsupported, logout: unsupported,
@@ -50,6 +54,13 @@ export function createHttpApi(base: string): HanipApi {
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       return menus('/menus', query)
+    },
+    listRestaurants: ({ q, categoryId, locationId, sort = 'latest' }) => {
+      const query = new URLSearchParams({ sort: sort === 'name' ? 'name_asc' : 'latest' })
+      if (q) query.set('q', q)
+      if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
+      if (locationId !== undefined) query.set('location_id', String(locationId))
+      return collect<RestaurantResult>('/restaurants', query, (item) => item.restaurant.id)
     },
     getMenu: async (id) => cover(await data<MenuDetail>(`/menus/${id}`)),
     getRestaurant: (id) => data(`/restaurants/${id}`),

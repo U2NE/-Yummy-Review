@@ -27,7 +27,7 @@ npm --prefix frontend run dev
 
 API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 권한을 사용합니다. 사진은 기존 Storage 정책으로 서명합니다. 지역과 음식 분류는 `region`, `cuisine_category`에서 가져옵니다. 영업시간, 도보 시간, 가격 확인일처럼 기존 DB에 없는 정보는 화면에 정보 없음으로 표시합니다.
 
-현재 API는 `GET /api/v1/categories`, `/home-stats`, `/menus`, `/menus/:id`, `/restaurants/:id`, `/restaurants/:id/menus`를 제공하며 목록은 페이지 메타데이터를 반환합니다. 메뉴 검색, 지역·음식 분류 필터, 최근 등록순·가격순을 지원합니다. 기존 화면 재사용을 위해 조회 DTO는 현재 프론트의 camelCase 모델을 사용합니다. 기존 bigint 식별자는 안전한 정수 범위에서 처리합니다.
+현재 API는 `GET /api/v1/categories`, `/home-stats`, `/menus`, `/menus/:id`, `/restaurants`, `/restaurants/:id`, `/restaurants/:id/menus`를 제공하며 목록은 페이지 메타데이터를 반환합니다. 홈에서 메뉴와 가게를 각각 검색하며 URL에 검색어·분류·지역·정렬 조건이 남습니다. 메뉴는 최근 등록순·가격순, 가게는 최근 등록순·이름순으로 볼 수 있습니다. 기존 화면 재사용을 위해 조회 DTO는 현재 프론트의 camelCase 모델을 사용합니다. 기존 bigint 식별자는 안전한 정수 범위에서 처리합니다.
 
 기존 리뷰는 새 앱에 이전하지 않습니다. 프론트가 별도 API 설정 없이 시작되면 UI 개발용 샘플 모드로 열립니다.
 
