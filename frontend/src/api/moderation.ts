@@ -34,7 +34,7 @@ interface ReportDetail {
   reports: Array<Report & { detail: string | null; outcome: Action | null }>
   nearby_reviews: ReviewRow[]
   author_reviews: ReviewRow[]
-  history: Array<{ action: Action | 'temp_hide'; reason: string; actor_name: string | null; created_at: string }>
+  history: Array<{ action: Action | 'temp_hide' | 'restore'; reason: string; actor_name: string | null; created_at: string }>
 }
 
 interface RatingHoldRow {

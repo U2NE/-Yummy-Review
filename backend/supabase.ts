@@ -60,6 +60,11 @@ const reviewErrors: Record<string, [number, string]> = {
   RESTAURANT_CLOSED: [409, '폐업 가게는 아직 사장 계정을 연결할 수 없어요.'],
   ALREADY_PROCESSED: [409, '이미 처리된 신고예요.'],
   REVIEW_UNDER_MODERATION: [409, '검토 중이거나 숨김 처리된 리뷰는 수정할 수 없어요.'],
+  APPEAL_FORBIDDEN: [403, '이 조치와 관련된 회원만 이의제기를 할 수 있어요.'],
+  APPEAL_NOT_AVAILABLE: [409, '현재 이 리뷰의 조치에 이의제기를 할 수 없어요.'],
+  APPEAL_EXISTS: [409, '이미 이 조치에 대한 이의제기를 보냈어요.'],
+  APPEAL_RATE_LIMIT: [429, '이의제기를 많이 보냈어요. 다음 날 다시 시도해 주세요.'],
+  APPEAL_ACTION_CHANGED: [409, '이후에 다른 조치가 이루어졌어요. 최신 처리 내역을 확인해 주세요.'],
 }
 
 export function createSupabase(projectUrl: string, apiKey: string, defaultToken?: string) {

@@ -13,6 +13,7 @@ import { createCorrections } from './corrections.ts'
 import { createMenuContributions } from './menu-contributions.ts'
 import { createOwnerRequests } from './owner-requests.ts'
 import { createCategorySuggestions } from './category-suggestions.ts'
+import { createAppeals } from './appeals.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -24,6 +25,7 @@ const reviews = process.env.HANIP_REVIEWS_ENABLED === 'true' ? createReviews(db)
 const management = process.env.HANIP_MANAGEMENT_ENABLED === 'true' ? createManagement(db) : undefined
 const hours = management && createHoursManagement(db)
 const moderation = reviews && process.env.HANIP_MODERATION_ENABLED === 'true' ? createModeration(db) : undefined
+const appeals = moderation && createAppeals(db)
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
 const restaurantRequests = reviews && createRestaurantRequests(db)
@@ -295,6 +297,17 @@ const server = createServer(async (request, response) => {
       }
     }
     if (moderation) {
+      if (appeals && resource === 'appeals' && !id && method === 'POST') {
+        const token = accessToken(request)
+        return send(response, 201, { data: await appeals.submit(await readJson(request), token) })
+      }
+      if (appeals && id === 'appeals' && !child && method === 'GET' && (resource === 'me' || resource === 'admin')) {
+        return send(response, 200, await appeals.list(resource === 'admin', url.searchParams, accessToken(request)))
+      }
+      if (appeals && resource === 'admin' && id === 'appeals' && child && extra === 'resolve' && method === 'POST') {
+        const token = accessToken(request)
+        return send(response, 200, { data: await appeals.resolve(readId(child), await readJson(request), token) })
+      }
       if (resource === 'admin' && id === 'rating-holds' && !child && method === 'GET') {
         return send(response, 200, await moderation.ratingHolds(url.searchParams, accessToken(request)))
       }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hasLiveReviewMedia, reviewsApi } from '../api/reviews'
 import { hasLiveManagement } from '../api/management'
+import { hasLiveModeration } from '../api/moderation'
 import { Breadcrumbs, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
@@ -25,6 +26,7 @@ export default function MyReviews() {
         <Link className="inline-link" to="/me/restaurant-requests">내 가게 등록 요청 →</Link>
         {hasLiveManagement && <Link className="inline-link" to="/me/owner-requests">내 사장 연결 신청 →</Link>}
         {hasLiveManagement && <Link className="inline-link" to="/me/category-suggestions">내 분류 건의 →</Link>}
+        {hasLiveModeration && <Link className="inline-link" to="/me/appeals">내 이의제기 →</Link>}
         {hasLiveReviewMedia && <Link className="inline-link" to="/me/corrections">내 정정 제보 →</Link>}
       </div>
       {hasLiveManagement && member && <details className="panel">
@@ -50,6 +52,8 @@ export default function MyReviews() {
               <ReviewItem review={review} onChanged={review.status === 'public' ? reviews.reload : undefined} />
               {review.status === 'hidden' && <div className="notice">{review.moderationStatus === 'temp_hidden' ? '신고 검토 중' : '운영팀 숨김 처리'}</div>}
               {review.decisionReason && <p className="notice">운영팀 처리 사유 · {review.decisionReason}</p>}
+              {hasLiveModeration && (review.moderationStatus === 'hidden' || review.moderationStatus === 'removed') &&
+                <Link className="inline-link" to={`/me/appeals?review=${review.id}`}>이 조치에 이의제기 →</Link>}
               {review.status === 'deleted' && (
                 <div className="notice">
                   {review.moderationStatus === 'removed' ? '운영팀 삭제 처리' : '삭제된 리뷰'}

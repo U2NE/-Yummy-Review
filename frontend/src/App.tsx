@@ -31,6 +31,7 @@ import { AdminMenuContributions, MenuContribution } from './pages/MenuContributi
 import { AdminOwnerRequests, MyOwnerRequests, NewOwnerRequest } from './pages/OwnerRequests'
 import AdminRatingHolds from './pages/AdminRatingHolds'
 import { AdminCategorySuggestions, MyCategorySuggestions } from './pages/CategorySuggestions'
+import { AdminReviewAppeals, MyReviewAppeals } from './pages/ReviewAppeals'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -65,9 +66,11 @@ export default function App() {
             <Route path="me/owner-requests" element={hasLiveManagement ? <RequireMember><MyOwnerRequests /></RequireMember> : unavailable} />
             <Route path="me/category-suggestions" element={hasLiveManagement ? <RequireMember><MyCategorySuggestions /></RequireMember> : unavailable} />
             <Route path="me/reports" element={hasLiveModeration ? <RequireMember><MyReports /></RequireMember> : unavailable} />
+            <Route path="me/appeals" element={hasLiveModeration ? <RequireMember><MyReviewAppeals /></RequireMember> : unavailable} />
             <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />
             <Route path="admin/rating-holds" element={hasLiveModeration ? <RequireMember><AdminRatingHolds /></RequireMember> : unavailable} />
+            <Route path="admin/appeals" element={hasLiveModeration ? <RequireMember><AdminReviewAppeals /></RequireMember> : unavailable} />
             <Route path="admin/service-seasons" element={hasLiveManagement ? <RequireMember><AdminSeasons /></RequireMember> : unavailable} />
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="admin/categories/locations" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="locations" /></RequireMember> : unavailable} />

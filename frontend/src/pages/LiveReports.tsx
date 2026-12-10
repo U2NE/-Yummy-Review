@@ -47,6 +47,8 @@ export function MyReports() {
           {reports.data.map((row) => <p key={row.id}>
             <b>{reasons.get(row.reason_code)}</b> · {dotDateTime(row.created_at)} · {row.outcome ? actions.get(row.outcome) : '접수됨'}
             {row.outcome_reason && <><br />처리 사유 · {row.outcome_reason}</>}
+            {target === 'review' && (row.outcome === 'hide' || row.outcome === 'remove') &&
+              <>{' '}<Link to={`/me/appeals?review=${row.review_id}`}>이의제기 →</Link></>}
           </p>)}
           <ReportPages page={page} setPage={setPage} last={reports.data.length < 20} />
         </div>
@@ -81,6 +83,7 @@ function ReportQueue() {
       </div>}
       <Link className="inline-link" to="/admin/restaurant-requests">가게 등록 요청 검토 →</Link>
       <Link className="inline-link" to="/admin/rating-holds">평점 집계 검토 →</Link>
+      <Link className="inline-link" to="/admin/appeals">리뷰 이의제기 검토 →</Link>
       {hasLiveReviewMedia && <Link className="inline-link" to="/admin/menu-contributions">메뉴 등록 검토 →</Link>}
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (
@@ -177,7 +180,7 @@ function ReportContext({ id }: { id: number }) {
     <h3>조치 이력</h3>
     {!history.length && <p>조치 이력이 없어요.</p>}
     {history.map((event, index) => <p key={`${event.created_at}:${index}`}>
-      {event.action === 'temp_hide' ? '자동 임시 숨김' : actions.get(event.action)} · {dotDateTime(event.created_at)}
+      {event.action === 'temp_hide' ? '자동 임시 숨김' : event.action === 'restore' ? '이의 인정 후 복원' : actions.get(event.action)} · {dotDateTime(event.created_at)}
       {event.actor_name && ` · ${event.actor_name}`}<br />{event.reason}
     </p>)}
   </section>

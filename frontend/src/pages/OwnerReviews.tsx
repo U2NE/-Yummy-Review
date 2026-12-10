@@ -13,6 +13,7 @@ export default function OwnerReviews({ restaurantId }: { restaurantId: Id }) {
   const reviews = useAsync(() => reviewsApi.managedReviews(restaurantId, page), [restaurantId, page])
   return <section className="panel">
     <h2>가게와 메뉴 리뷰</h2>
+    {hasLiveModeration && <Link className="inline-link" to="/me/appeals">리뷰 조치에 이의제기 →</Link>}
     {reviews.error ? <ErrorBox error={reviews.error} /> : !reviews.data ? <Loading /> : <>
       {reviews.data.data.length === 0 && <p>공개 리뷰가 없어요.</p>}
       {reviews.data.data.map((review) => <section key={review.id}>
