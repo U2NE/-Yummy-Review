@@ -106,6 +106,9 @@ export const managementApi = {
   async managers(id: Id) {
     return (await accountRequest<{ data: RestaurantManager[] }>(`/manage/restaurants/${id}/managers`)).data
   },
+  async setClosed(id: Id, closed: boolean, reason: string) {
+    await accountRequest(`/manage/restaurants/${id}/status`, 'PUT', { closed, reason })
+  },
   async changeManager(id: Id, grant: boolean, user: string, role: ManagerRole, reason: string, phoneVerified: boolean) {
     await accountRequest(`/manage/restaurants/${id}/managers`, grant ? 'POST' : 'DELETE', {
       user_id: user, manager_role: role, reason, phone_verified: phoneVerified,

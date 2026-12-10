@@ -32,6 +32,13 @@ export function createManagement(db: Supabase) {
     managers(id: number, token: string | undefined) {
       return db.rpc('hanip_restaurant_managers', { p_restaurant_id: id }, token)
     },
+    setClosed(id: number, input: Record<string, unknown>, token: string | undefined) {
+      const { closed, reason } = input
+      if (typeof closed !== 'boolean' || typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500) {
+        throw new ApiError(422, 'INVALID_INPUT', '폐업 처리 또는 영업 재개 사유를 입력해 주세요.')
+      }
+      return db.rpc('hanip_set_restaurant_closed', { p_restaurant_id: id, p_closed: closed, p_reason: reason.trim() }, token)
+    },
     changeManager(id: number, grant: boolean, input: Record<string, unknown>, token: string | undefined) {
       const { user_id: user, manager_role: role, phone_verified: verified, reason } = input
       if (typeof user !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(user.trim())

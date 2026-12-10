@@ -144,8 +144,11 @@ export const mockApi: HanipApi = {
     })
   },
 
-  listRestaurantMenus: async (restaurantId) =>
-    delay(db.menus.filter((m) => m.restaurantId === restaurantId && m.saleStatus !== 'unreleased').map(listItem)),
+  listRestaurantMenus: async (restaurantId, archived = false) => {
+    const closed = db.restaurants.some((r) => r.id === restaurantId && r.status === 'closed_permanently')
+    return delay(db.menus.filter((m) => m.restaurantId === restaurantId && m.saleStatus !== 'unreleased'
+      && archived === (closed || m.saleStatus === 'discontinued')).map(listItem))
+  },
 
   listRestaurantReviews: async (restaurantId) =>
     delay(db.restaurantReviews.filter((r) => r.restaurantId === restaurantId && r.status === 'public')),

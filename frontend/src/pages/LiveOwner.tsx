@@ -43,12 +43,52 @@ export default function LiveOwner() {
           {canDelegate && <button className={currentTab === 'managers' ? 'active' : ''} onClick={() => setTab('managers')}>관리 권한</button>}
         </div>
         {currentTab === 'menus' && <OwnerMenus key={restaurant.id} restaurant={restaurant} />}
-        {currentTab === 'hours' && <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />}
+        {currentTab === 'hours' && <>
+          {member?.is_server_admin && <RestaurantStatusEditor key={`status-${restaurant.id}`} restaurant={restaurant} onSaved={restaurants.reload} />}
+          <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />
+        </>}
         {currentTab === 'reviews' && <OwnerReviews key={restaurant.id} restaurantId={restaurant.id} />}
         {currentTab === 'managers' && <OwnerManagers key={restaurant.id} restaurant={restaurant} isAdmin={Boolean(member?.is_server_admin)} />}
       </> : <p className="notice">관리 권한이 연결된 가게가 없어요.</p>}
     </div>
   )
+}
+
+function RestaurantStatusEditor({ restaurant, onSaved }: { restaurant: Restaurant; onSaved: () => void }) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const closed = restaurant.status === 'closed_permanently'
+
+  async function submit() {
+    if (!reason.trim() || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await managementApi.setClosed(restaurant.id, !closed, reason)
+      setReason('')
+      toast(closed ? '영업 재개를 등록했어요.' : '폐업 상태를 등록했어요.')
+      onSaved()
+    } catch (problem) {
+      setError((problem as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="panel">
+    <h2>가게 운영 상태</h2>
+    <p>{closed ? '폐업' : '운영 중'}</p>
+    <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <div className="field"><label htmlFor="restaurant-status-reason">{closed ? '영업 재개 사유' : '폐업 처리 사유'}</label>
+        <textarea id="restaurant-status-reason" required maxLength={500} value={reason} disabled={busy}
+          onChange={(event) => setReason(event.target.value)} />
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <button className="btn outline" disabled={busy || !reason.trim()}>{closed ? '영업 재개' : '폐업 처리'}</button>
+    </form>
+  </section>
 }
 
 function OwnerMenus({ restaurant }: { restaurant: Restaurant }) {

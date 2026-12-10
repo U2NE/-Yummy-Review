@@ -54,12 +54,16 @@ function hoursTable(r: Restaurant, season: RestaurantHours['season']) {
 export default function RestaurantPage() {
   const id = Number(useParams().id)
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'menus' | 'reviews' | 'hours'>(() => params.get('tab') === 'reviews' ? 'reviews' : 'menus')
+  const [tab, setTab] = useState<'menus' | 'archive' | 'reviews' | 'hours'>(() => {
+    const initial = params.get('tab')
+    return initial === 'reviews' || initial === 'archive' ? initial : 'menus'
+  })
   const { member } = useAccount()
   const [hoursSeason, setHoursSeason] = useState<RestaurantHours['season'] | null>(null)
   const [correction, setCorrection] = useState(false)
   const info = useAsync(() => api.getRestaurant(id), [id])
-  const menus = useAsync(() => api.listRestaurantMenus(id), [id])
+  const menuArchive = tab === 'archive' || info.data?.restaurant.status === 'closed_permanently'
+  const menus = useAsync(() => api.listRestaurantMenus(id, menuArchive), [id, menuArchive])
   const reviews = useAsync(() => api.listRestaurantReviews(id), [id])
 
   if (info.error) return <ErrorBox error={info.error} />
@@ -122,8 +126,11 @@ export default function RestaurantPage() {
       <div className="two-col">
         <section>
           <div className="tabbar">
-            <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>
-              메뉴 <span>{menus.data?.length ?? ''}</span>
+            {r.status !== 'closed_permanently' && <button className={tab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>
+              메뉴 <span>{!menuArchive ? menus.data?.length : ''}</span>
+            </button>}
+            <button className={tab === 'archive' || (tab === 'menus' && menuArchive) ? 'active' : ''} onClick={() => setTab('archive')}>
+              메뉴 기록
             </button>
             <button className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>
               가게 리뷰 <span>{rating.reviewCount}</span>
@@ -133,16 +140,16 @@ export default function RestaurantPage() {
             </button>
           </div>
 
-          {tab === 'menus' && (
+          {(tab === 'menus' || tab === 'archive') && (
             <>
               <div className="mini-head">
-                <h2>이 가게의 메뉴</h2>
-                {!!menus.data?.length && <small>메뉴를 눌러 자세한 리뷰를 확인하세요</small>}
+                <h2>{menuArchive ? '이전 메뉴 기록' : '이 가게의 메뉴'}</h2>
               </div>
               {menus.error && <ErrorBox error={menus.error} />}
-              {menus.data?.length === 0 && <p className="muted">등록된 메뉴 정보가 없어요.</p>}
+              {!menus.data && !menus.error && <Loading />}
+              {menus.data?.length === 0 && <p className="muted">{menuArchive ? '판매 종료 메뉴가 없어요.' : '등록된 메뉴 정보가 없어요.'}</p>}
               {menus.data?.map(({ menu: m, rating: mr }) => {
-                const soldOut = m.soldOutDates.includes(todayStr)
+                const soldOut = !menuArchive && m.soldOutDates.includes(todayStr)
                 const ended = m.saleStatus === 'discontinued'
                 return (
                   <div className="menu-row" key={m.id}>
@@ -166,7 +173,6 @@ export default function RestaurantPage() {
                   </div>
                 )
               })}
-              {!!menus.data?.length && <div className="notice">‘오늘 품절’은 오늘만 적용돼요. 판매가 종료된 메뉴와 구분합니다.</div>}
             </>
           )}
 
@@ -174,7 +180,7 @@ export default function RestaurantPage() {
             <>
               <div className="mini-head">
                 <h2>가게에 대한 솔직한 이야기</h2>
-                {hasLiveReviews && <Link className="btn outline" to={`/write/restaurant/${r.id}`}>가게 리뷰 쓰기 ↗</Link>}
+                {hasLiveReviews && r.status === 'open' && <Link className="btn outline" to={`/write/restaurant/${r.id}`}>가게 리뷰 쓰기 ↗</Link>}
               </div>
               {reviewItems && <div className="tagrow">
                 {[['청결', 'cleanliness_score'], ['서비스', 'service_score'], ['대기', 'waiting_score'], ['혼밥', 'solo_score'],

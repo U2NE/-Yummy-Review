@@ -31,6 +31,7 @@ interface RestaurantRow {
   hanip_contractor: string | null
   hanip_solo_friendly: boolean | null
   hanip_food_codes: string[]
+  hanip_closed_at: string | null
 }
 
 interface MenuRow {
@@ -54,7 +55,7 @@ const restaurantFields = [
   'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
   'hanip_hours_verified_at',
   'hanip_walk_minutes', 'hanip_phone', 'hanip_is_cafeteria', 'hanip_building', 'hanip_contractor',
-  'hanip_solo_friendly', 'hanip_food_codes',
+  'hanip_solo_friendly', 'hanip_food_codes', 'hanip_closed_at',
 ].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
@@ -138,7 +139,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       categoryIds: [...(restaurantCategories.get(row.id) ?? [])],
       walkMinutes: row.hanip_walk_minutes, phone: row.hanip_phone ?? undefined, isCafeteria: row.hanip_is_cafeteria,
       building: row.hanip_building ?? undefined, contractor: row.hanip_contractor ?? undefined,
-      soloFriendly: row.hanip_solo_friendly ?? undefined, tags: [], status: 'open', infoVerifiedAt: row.hanip_hours_verified_at,
+      soloFriendly: row.hanip_solo_friendly ?? undefined, tags: [],
+      status: row.hanip_closed_at === null ? 'open' : 'closed_permanently', infoVerifiedAt: row.hanip_hours_verified_at,
       hoursVerifiedAt: row.hanip_hours_verified_at,
       hours: hours.byRestaurant.get(row.id)?.hours ?? [],
       overrides: hours.byRestaurant.get(row.id)?.overrides ?? [],
@@ -241,13 +243,33 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     },
     async homeStats() {
       const data = await snapshot()
+      const openIds = new Set([...data.restaurantById.values()].filter((row) => row.status === 'open').map((row) => row.id))
+      const menus = data.menus.filter((menu) => openIds.has(menu.restaurant_id))
       const [summaries, restaurantSummaries] = await Promise.all([
-        reviews?.ratings(data.menus.map((menu) => menu.id)),
-        reviews?.restaurantRatings([...data.restaurantById.keys()]),
+        reviews?.ratings(menus.map((menu) => menu.id)),
+        reviews?.restaurantRatings([...openIds]),
       ])
       const reviewCount = [...(summaries?.values() ?? []), ...(restaurantSummaries?.values() ?? [])]
         .reduce((sum, row) => sum + row.review_count, 0)
-      return { restaurants: data.restaurantById.size, menus: data.menus.length, reviews: reviewCount }
+      return { restaurants: openIds.size, menus: menus.length, reviews: reviewCount }
+    },
+    async archivedMenus(restaurantId: number, params: URLSearchParams) {
+      const { page, page_size, offset } = readPage(params)
+      const data = await snapshot()
+      const restaurant = data.restaurantById.get(restaurantId)
+      if (!restaurant) throw missing()
+      const rows = await db.all<MenuRow>('hanip_archived_menus', {
+        restaurant_id: `eq.${restaurantId}`, select: menuFields, order: 'id.desc',
+      })
+      if (restaurant.status === 'closed_permanently') {
+        rows.push(...data.menus.filter((menu) => menu.restaurant_id === restaurantId))
+        rows.sort((first, second) => second.id - first.id)
+      }
+      const visible = rows.slice(offset, offset + page_size)
+      return {
+        data: await cards(data, visible, await reviews?.ratings(visible.map((menu) => menu.id))),
+        meta: { page, page_size, total: rows.length },
+      }
     },
     async listMenus(params: URLSearchParams, restaurantId?: number, compareType?: number) {
       const { page, page_size, offset } = readPage(params)
@@ -276,7 +298,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         const typeName = row.hanip_menu_type_id == null ? '' : data.menuTypes.get(row.hanip_menu_type_id)?.name ?? ''
         return restaurant && (restaurantFilter == null || restaurant.id === restaurantFilter)
           && (typeFilter === null || row.hanip_menu_type_id === typeFilter)
-          && (compareType === undefined || restaurant.status === 'open')
+          && restaurant.status === 'open'
           && (location == null || restaurant.locationCategoryId === location)
           && (food == null || cuisines.get(row.cuisine_category)?.id === food)
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
@@ -320,6 +342,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     async menu(id: number) {
       const data = await snapshot()
       const row = data.menus.find((menu) => menu.id === id)
+        ?? (await db.table<MenuRow>('hanip_archived_menus', { id: `eq.${id}`, select: menuFields, limit: '1' }))[0]
       if (!row) throw missing()
       const [card] = await cards(data, [row], await reviews?.ratings([row.id]))
       return card
@@ -344,7 +367,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       }
       const data = await snapshot()
       const rows = [...data.restaurantById.values()].filter((row) =>
-        (location === null || row.locationCategoryId === location)
+        row.status === 'open'
+        && (location === null || row.locationCategoryId === location)
         && (food === null || row.categoryIds.includes(food))
         && (!openNow || todayHours(row.hours, row.overrides, data.seasons).status === 'open')
         && (maxWalk === null || (row.walkMinutes !== null && row.walkMinutes <= maxWalk))

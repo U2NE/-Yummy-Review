@@ -119,7 +119,7 @@ export interface HanipApi {
   getMenu(id: Id): Promise<MenuDetail>
   listMenuReviews(menuId: Id): Promise<MenuReview[]>
   getRestaurant(id: Id): Promise<RestaurantResult>
-  listRestaurantMenus(restaurantId: Id): Promise<MenuListItem[]>
+  listRestaurantMenus(restaurantId: Id, archived?: boolean): Promise<MenuListItem[]>
   listRestaurantReviews(restaurantId: Id): Promise<RestaurantReview[]>
   listSameTypeMenus(menuTypeId: Id, sort?: CompareSort, preferredMenu?: Id): Promise<MenuDetail[]>
   getMenuType(id: Id): Promise<MenuType>

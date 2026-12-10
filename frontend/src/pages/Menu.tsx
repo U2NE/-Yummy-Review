@@ -29,7 +29,8 @@ export default function MenuPage() {
   if (detail.error) return <ErrorBox error={detail.error} />
   if (!detail.data) return <Loading />
   const { menu: m, restaurant: r, rating, categoryName, aspectAverages, menuType } = detail.data
-  const soldOut = m.soldOutDates.includes(todayKst())
+  const archived = r.status === 'closed_permanently' || m.saleStatus === 'discontinued'
+  const soldOut = !archived && m.soldOutDates.includes(todayKst())
   const aspects: Array<[string, number | null]> = [
     ['맛', aspectAverages.taste],
     ['가성비', aspectAverages.value],
@@ -47,6 +48,7 @@ export default function MenuPage() {
           <div className="tagrow">
             {m.recommended && <span className="tag coral">학생 추천</span>}
             {soldOut && <span className="tag red">오늘 품절</span>}
+            {archived && <span className="tag gray">{r.status === 'closed_permanently' ? '폐업 가게 메뉴' : '판매 종료'}</span>}
             {m.unverified && <span className="tag yellow">확인 전</span>}
             <span className="tag">{categoryName}</span>
           </div>
@@ -63,7 +65,7 @@ export default function MenuPage() {
             메뉴 하나하나, 학생들의 솔직한 평가를 모았어요.
           </p>
           <span className="price">{money(m.priceKrw)}</span>
-          <p className="muted">{r.catalogSourceUrl && !m.priceVerifiedAt
+          <p className="muted">{archived ? '마지막 등록 가격' : r.catalogSourceUrl && !m.priceVerifiedAt
             ? '공개 메뉴 기준 · 매장 가격과 다를 수 있어요.'
             : `현재 가격 · 확인일 ${dotDate(m.priceVerifiedAt)}`}</p>
           {m.portion && <p className="muted">제공량 {m.portion}</p>}
@@ -80,10 +82,10 @@ export default function MenuPage() {
             </div>
           </div>
           <div className="head-actions">
-            {(!isLive || hasLiveReviews) && <Link className="btn" to={`/write/${m.id}`}>
+            {!archived && (!isLive || hasLiveReviews) && <Link className="btn" to={`/write/${m.id}`}>
               이 메뉴 리뷰 쓰기 ↗
             </Link>}
-            {menuType && (
+            {!archived && menuType && (
               <Link className="btn outline" to={isLive ? `/compare/${menuType.id}?menu=${m.id}` : `/compare/${m.id}`}>
                 같은 종류 비교
               </Link>
@@ -103,7 +105,7 @@ export default function MenuPage() {
             <h2>한 입 먹어본 이야기</h2>
             <small>최신순</small>
           </div>
-          {reviews.data?.length === 0 && <p className="muted">아직 리뷰가 없어요. 첫 한입을 남겨 주세요.</p>}
+          {reviews.data?.length === 0 && <p className="muted">{archived ? '등록된 리뷰가 없어요.' : '아직 리뷰가 없어요. 첫 한입을 남겨 주세요.'}</p>}
           {reviews.error && <div className="notice" role="alert">
             {reviews.error.message}{' '}<button type="button" className="text-btn" onClick={reviews.reload}>다시 시도</button>
           </div>}

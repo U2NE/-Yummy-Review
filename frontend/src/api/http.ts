@@ -78,7 +78,7 @@ export function createHttpApi(base: string): HanipApi {
     },
     getMenu: async (id) => cover(await data<MenuDetail>(`/menus/${id}`)),
     getRestaurant: (id) => data(`/restaurants/${id}`),
-    listRestaurantMenus: (id) => menus(`/restaurants/${id}/menus`, new URLSearchParams()),
+    listRestaurantMenus: (id, archived) => menus(`/restaurants/${id}/${archived ? 'archived-menus' : 'menus'}`, new URLSearchParams()),
     listMenuReviews: (id) => hasLiveReviews ? reviewsApi.listForMenu(id) : Promise.resolve([]),
     listRestaurantReviews: (id) => hasLiveReviews ? reviewsApi.listForRestaurant(id) : Promise.resolve([]),
     async listSameTypeMenus(id, sort = 'price_asc', preferredMenu) {

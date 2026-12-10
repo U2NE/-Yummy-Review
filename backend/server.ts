@@ -124,6 +124,12 @@ const server = createServer(async (request, response) => {
     }
     if (management && resource === 'manage' && child && extra !== undefined) {
       const token = accessToken(request)
+      if (id === 'restaurants' && extra === 'status' && method === 'PUT') {
+        const restaurantId = readId(child)
+        await management.setClosed(restaurantId, await readJson(request), token)
+        catalog.invalidate()
+        return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+      }
       if (id === 'restaurants' && extra === 'managers') {
         const restaurantId = readId(child)
         if (method === 'GET') return send(response, 200, { data: await management.managers(restaurantId, token) })
@@ -229,6 +235,9 @@ const server = createServer(async (request, response) => {
     if (resource === 'restaurants' && id && !child) return send(response, 200, { data: await catalog.restaurant(readId(id)) })
     if (resource === 'restaurants' && id && child === 'menus') {
       return send(response, 200, await catalog.listMenus(url.searchParams, readId(id)))
+    }
+    if (resource === 'restaurants' && id && child === 'archived-menus') {
+      return send(response, 200, await catalog.archivedMenus(readId(id), url.searchParams))
     }
     throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
   } catch (error) {
