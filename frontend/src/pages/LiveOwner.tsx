@@ -41,6 +41,7 @@ export default function LiveOwner() {
         )}
       </div>
       {restaurant ? <>
+        <p><Link className="inline-link" to={`/owner/${restaurant.id}/info`}>가게 기본 정보 수정 →</Link></p>
         <div className="tabbar" aria-label="가게 관리 항목">
           <button className={currentTab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
           <button className={currentTab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>

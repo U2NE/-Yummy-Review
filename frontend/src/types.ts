@@ -65,6 +65,7 @@ export interface Restaurant {
   tags: string[] // restaurant_tags
   tagIds?: Id[]
   status: RestaurantStatus
+  updatedAt?: IsoDateTime
   phone?: string
   isCafeteria?: boolean
   building?: string

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { hasLiveManagement, menuCategories } from '../api/management'
 import { restaurantRequestsApi, type RestaurantRequest } from '../api/restaurant-requests'
@@ -8,14 +8,75 @@ import { Breadcrumbs } from '../components/ui'
 import { useAccount } from '../lib/account'
 import { dotDateTime } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import type { Restaurant } from '../types'
 
 export function NewRestaurantRequest() {
+  return <RestaurantFactsForm />
+}
+
+export function AdminRestaurants() {
+  const { member } = useAccount()
+  if (!member?.is_server_admin) return <ErrorBox error={new Error('서비스 관리자 권한이 필요해요.')} />
+  return <RestaurantCatalogEditor />
+}
+
+function RestaurantCatalogEditor() {
+  const catalog = useAsync(restaurantRequestsApi.adminRestaurants, [])
+  const [query, setQuery] = useState('')
+  const match = query.trim().toLocaleLowerCase('ko')
+  const visible = catalog.data?.filter((item) => `${item.name} ${item.address}`.toLocaleLowerCase('ko').includes(match))
+  return <div className="wrap page">
+    <Breadcrumbs items={[{ label: '운영 관리', to: '/admin' }, { label: '가게 목록' }]} />
+    <div className="mini-head"><h1>가게 관리</h1><Link className="btn" to="/admin/restaurants/new">가게 직접 등록</Link></div>
+    <label className="field">가게 이름 또는 주소
+      <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} />
+    </label>
+    {catalog.error ? <ErrorBox error={catalog.error} /> : !visible ? <Loading /> : <div className="panel">
+      {!visible.length && <p>검색 조건에 맞는 가게가 없어요.</p>}
+      {visible.map((restaurant) => <div className="menu-row" key={restaurant.id}>
+        <div className="row-info"><h2>{restaurant.name}</h2><p>{restaurant.address}</p></div>
+        <Link className="inline-link" to={`/restaurants/${restaurant.id}`}>공개 화면 →</Link>
+        <Link className="btn outline" to={`/admin/restaurants/${restaurant.id}/edit`}>정보 수정</Link>
+      </div>)}
+    </div>}
+  </div>
+}
+
+export function AdminRestaurantEdit() {
+  const { id } = useParams()
+  const { member } = useAccount()
+  if (!member?.is_server_admin) return <ErrorBox error={new Error('서비스 관리자 권한이 필요해요.')} />
+  return id ? <ExistingRestaurantEditor id={Number(id)} /> : <RestaurantFactsForm admin />
+}
+
+export function ManagedRestaurantEdit() {
+  const id = Number(useParams().id)
+  const { member } = useAccount()
+  if (!member?.is_server_admin && !member?.managed_restaurant_ids?.includes(id)) {
+    return <ErrorBox error={new Error('연결된 가게만 수정할 수 있어요.')} />
+  }
+  return <ExistingRestaurantEditor id={id} managed />
+}
+
+function ExistingRestaurantEditor({ id, managed = false }: { id: number; managed?: boolean }) {
+  const detail = useAsync(() => api.getRestaurant(id), [id])
+  if (detail.error) return <ErrorBox error={detail.error} />
+  if (!detail.data) return <Loading />
+  const { restaurant } = detail.data
+  if (restaurant.id !== id) return <Navigate to={managed ? `/owner/${restaurant.id}/info` : `/admin/restaurants/${restaurant.id}/edit`} replace />
+  return <RestaurantFactsForm key={id} admin={!managed} restaurant={restaurant} />
+}
+
+function RestaurantFactsForm({ admin = false, restaurant }: { admin?: boolean; restaurant?: Restaurant }) {
   const categories = useAsync(() => Promise.all([api.listLocations(), api.listFoodCategories()]), [])
-  const [cafeteria, setCafeteria] = useState(false)
+  const [cafeteria, setCafeteria] = useState(restaurant?.isCafeteria ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const toast = useToast()
+  const editor = Boolean(admin || restaurant)
+  const home = admin ? '/admin/restaurants' : restaurant ? '/owner' : '/'
+  const title = restaurant ? '가게 정보 수정' : admin ? '가게 직접 등록' : '새 가게 등록 요청'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -28,15 +89,26 @@ export function NewRestaurantRequest() {
     setBusy(true)
     setError('')
     try {
-      await restaurantRequestsApi.submit({
+      const facts = {
         name: text('name'), address: text('address'), location_category_id: Number(text('location')),
-        walk_minutes: Number(text('walk')), food_category_ids: selected, phone: text('phone') || undefined,
+        food_category_ids: selected, phone: text('phone') || undefined,
         is_cafeteria: cafeteria, building: cafeteria ? text('building') || undefined : undefined,
         contractor: cafeteria ? text('contractor') || undefined : undefined,
         solo_friendly: solo === '' ? null : solo === 'yes',
-      })
-      toast('가게 등록 요청을 접수했어요.')
-      navigate('/me/restaurant-requests')
+      }
+      if (editor) {
+        const request = { ...facts,
+          walk_minutes: text('walk') === '' ? null : Number(text('walk')), reason: text('reason'), expected_updated_at: restaurant?.updatedAt,
+        }
+        const saved = restaurant && !admin ? await restaurantRequestsApi.saveManaged(restaurant.id, request)
+          : await restaurantRequestsApi.saveAdmin(restaurant?.id ?? null, request)
+        toast(restaurant ? '가게 정보를 저장했어요.' : '새 가게를 등록했어요.')
+        navigate(`/restaurants/${saved.id}`)
+      } else {
+        await restaurantRequestsApi.submit({ ...facts, walk_minutes: Number(text('walk')) })
+        toast('가게 등록 요청을 접수했어요.')
+        navigate('/me/restaurant-requests')
+      }
     } catch (problem) {
       setError((problem as Error).message)
     } finally {
@@ -45,38 +117,46 @@ export function NewRestaurantRequest() {
   }
 
   return <div className="wrap page">
-    <Breadcrumbs items={[{ label: '새 가게 등록 요청' }]} />
-    <h1>새 가게 등록 요청</h1>
+    <Breadcrumbs items={[...(editor ? [{ label: '가게 관리', to: home }] : []), { label: title }]} />
+    <h1>{title}</h1>
     {categories.error ? <ErrorBox error={categories.error} /> : !categories.data ? <Loading /> : <form className="panel" onSubmit={submit}>
       <fieldset className="review-inputs" disabled={busy}>
-        <div className="field"><label htmlFor="request-name">가게 이름</label><input id="request-name" name="name" required maxLength={160} /></div>
-        <div className="field"><label htmlFor="request-address">주소</label><input id="request-address" name="address" required maxLength={300} /></div>
+        <div className="field"><label htmlFor="request-name">가게 이름</label><input id="request-name" name="name" required maxLength={160} defaultValue={restaurant?.name} /></div>
+        <div className="field"><label htmlFor="request-address">주소</label><input id="request-address" name="address" required maxLength={300} defaultValue={restaurant?.address} /></div>
         <div className="field"><label htmlFor="request-location">위치 분류</label>
-          <select id="request-location" name="location" required defaultValue="">
+          <select id="request-location" name="location" required defaultValue={restaurant?.locationCategoryId ?? ''}>
             <option value="" disabled>선택해 주세요</option>
             {categories.data[0].map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
         </div>
         <div className="field"><label htmlFor="request-walk">단국대 정문에서 도보 (분)</label>
-          <input id="request-walk" name="walk" type="number" min={0} max={2147483647} step={1} required />
+          <input id="request-walk" name="walk" type="number" min={0} max={2147483647} step={1} required={!editor} defaultValue={restaurant?.walkMinutes ?? ''} />
         </div>
         <fieldset className="hours-fields"><legend>음식 분류 (1~8개)</legend>
           {categories.data[1].map((item) => <label className="checkline" key={item.id}>
-            <input type="checkbox" name="food" value={item.id} />{item.name}</label>)}
+            <input type="checkbox" name="food" value={item.id} defaultChecked={restaurant?.categoryIds.includes(item.id)} />{item.name}</label>)}
         </fieldset>
-        {hasLiveManagement && <Link className="inline-link" to="/me/category-suggestions">목록에 없는 분류 건의 →</Link>}
-        <div className="field"><label htmlFor="request-phone">대표 전화 (선택)</label><input id="request-phone" name="phone" type="tel" maxLength={32} /></div>
+        {hasLiveManagement && <Link className="inline-link" to={admin ? '/admin/categories/foods' : '/me/category-suggestions'}>
+          {admin ? '음식 분류 관리 →' : '목록에 없는 분류 건의 →'}
+        </Link>}
+        <div className="field"><label htmlFor="request-phone">대표 전화 (선택)</label><input id="request-phone" name="phone" type="tel" maxLength={32} defaultValue={restaurant?.phone} /></div>
         <div className="field"><label htmlFor="request-solo">혼자 방문하기</label>
-          <select id="request-solo" name="solo" defaultValue=""><option value="">정보 없음</option><option value="yes">가능</option><option value="no">어려움</option></select>
+          <select id="request-solo" name="solo" defaultValue={restaurant?.soloFriendly == null ? '' : restaurant.soloFriendly ? 'yes' : 'no'}>
+            <option value="">정보 없음</option><option value="yes">가능</option><option value="no">어려움</option>
+          </select>
         </div>
         <label className="checkline"><input type="checkbox" checked={cafeteria} onChange={(event) => setCafeteria(event.target.checked)} />교내 학식당</label>
         {cafeteria && <>
-          <div className="field"><label htmlFor="request-building">건물 (선택)</label><input id="request-building" name="building" maxLength={160} /></div>
-          <div className="field"><label htmlFor="request-contractor">운영 업체 (선택)</label><input id="request-contractor" name="contractor" maxLength={160} /></div>
+          <div className="field"><label htmlFor="request-building">건물 (선택)</label><input id="request-building" name="building" maxLength={160} defaultValue={restaurant?.building} /></div>
+          <div className="field"><label htmlFor="request-contractor">운영 업체 (선택)</label><input id="request-contractor" name="contractor" maxLength={160} defaultValue={restaurant?.contractor} /></div>
         </>}
+        {editor && <label className="field">{restaurant ? '변경 사유' : '등록 근거'}<textarea name="reason" maxLength={500} required /></label>}
       </fieldset>
       {error && <p className="notice" role="alert">{error}</p>}
-      <div className="form-actions"><Link className="btn outline" to="/">취소</Link><button className="btn" disabled={busy}>등록 요청 보내기</button></div>
+      <div className="form-actions">
+        <Link className="btn outline" to={home}>취소</Link>
+        <button className="btn" disabled={busy}>{editor ? '공개 정보 저장' : '등록 요청 보내기'}</button>
+      </div>
     </form>}
   </div>
 }

@@ -19,6 +19,7 @@ const actions: Record<string, string> = {
   change_price: '가격 변경', create: '등록', rename: '이름 변경', delete: '삭제', close: '폐업 처리', reopen: '영업 재개',
   grant: '관리 권한 부여', revoke: '관리 권한 회수', replace_hours: '정기 영업시간 변경', change_override: '날짜별 영업 변경',
   replace_seasons: '학기·방학 설정', replace_tags: '태그 변경', merge: '병합',
+  create_restaurant: '가게 등록', update_restaurant: '가게 정보 변경',
 }
 
 const fields: Record<string, string> = {

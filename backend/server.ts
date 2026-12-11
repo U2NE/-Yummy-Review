@@ -112,6 +112,24 @@ const server = createServer(async (request, response) => {
       }).end()
     }
     if (restaurantRequests) {
+      if (management && resource === 'manage' && id === 'restaurants' && child && !extra && method === 'PATCH') {
+        const token = accessToken(request)
+        const result = await restaurantRequests.save(readId(child), await readJson(request), token, false)
+        catalog.invalidate()
+        return send(response, 200, { data: result })
+      }
+      if (management && resource === 'admin' && id === 'restaurants' && !extra) {
+        const token = accessToken(request)
+        if (method === 'GET' && !child) {
+          if (!(await management.access(token)).is_server_admin) throw new ApiError(403, 'ADMIN_REQUIRED', '서비스 관리자 권한이 필요해요.')
+          return send(response, 200, { data: await catalog.managedRestaurants([], true) })
+        }
+        if ((method === 'POST' && !child) || (method === 'PATCH' && child)) {
+          const result = await restaurantRequests.save(child ? readId(child) : null, await readJson(request), token)
+          catalog.invalidate()
+          return send(response, child ? 200 : 201, { data: result })
+        }
+      }
       if (resource === 'restaurant-requests' && method === 'POST' && !id) {
         const token = accessToken(request)
         return send(response, 201, { data: await restaurantRequests.submit(await readJson(request), token) })

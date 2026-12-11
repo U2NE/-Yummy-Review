@@ -1,5 +1,5 @@
 import { accountRequest } from './reviews'
-import type { Id } from '../types'
+import type { Id, Restaurant } from '../types'
 
 export type PublicationStatus = 'pending' | 'published' | 'rejected'
 
@@ -15,6 +15,8 @@ interface Input {
   contractor?: string
   solo_friendly: boolean | null
 }
+
+type AdminInput = Omit<Input, 'walk_minutes'> & { walk_minutes: number | null; reason: string; expected_updated_at?: string }
 
 export interface RestaurantRequest {
   id: string
@@ -39,6 +41,17 @@ export interface RestaurantRequest {
 export const restaurantRequestsApi = {
   async submit(input: Input) {
     return (await accountRequest<{ data: RestaurantRequest }>('/restaurant-requests', 'POST', input)).data
+  },
+  async adminRestaurants() {
+    return (await accountRequest<{ data: Restaurant[] }>('/admin/restaurants')).data
+  },
+  async saveAdmin(restaurant: Id | null, input: AdminInput) {
+    return (await accountRequest<{ data: { id: string; updated_at: string } }>(
+      restaurant === null ? '/admin/restaurants' : `/admin/restaurants/${restaurant}`, restaurant === null ? 'POST' : 'PATCH', input,
+    )).data
+  },
+  async saveManaged(restaurant: Id, input: AdminInput) {
+    return (await accountRequest<{ data: { id: string; updated_at: string } }>(`/manage/restaurants/${restaurant}`, 'PATCH', input)).data
   },
   list: (page: number, admin = false) => accountRequest<{ data: RestaurantRequest[]; meta: { total: number; page_size: number } }>(
     `/${admin ? 'admin' : 'me'}/restaurant-requests?page=${page}`),

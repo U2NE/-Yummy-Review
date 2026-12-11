@@ -11,20 +11,33 @@ function optional(value: unknown, limit: number) {
   return value.trim() || null
 }
 
+function restaurantFields(input: Record<string, unknown>, allowUnknownDistance = false) {
+  const name = optional(input.name, 160)
+  const address = optional(input.address, 300)
+  const phone = optional(input.phone, 32)
+  const { walk_minutes: walk, is_cafeteria: cafeteria = false, solo_friendly: solo, food_category_ids: food } = input
+  const validWalk = typeof walk === 'number' && Number.isInteger(walk) && walk >= 0 && walk <= 2147483647
+  if (!name || !address || (phone && !/^[0-9+() .-]+$/.test(phone)) || !(validWalk || (allowUnknownDistance && walk == null))
+    || typeof cafeteria !== 'boolean' || (solo != null && typeof solo !== 'boolean')
+    || !Array.isArray(food) || food.length < 1 || food.length > 8) throw invalid()
+  return { p_data: { name, address, walk_minutes: walk ?? null, phone, is_cafeteria: cafeteria,
+    building: optional(input.building, 160), contractor: optional(input.contractor, 160), solo_friendly: solo ?? null },
+    p_location_id: readId(String(input.location_category_id ?? '')), p_food_ids: [...new Set(food.map((value) => readId(String(value))))] }
+}
+
 export function createRestaurantRequests(db: Supabase) {
   return {
     async submit(input: Record<string, unknown>, token?: string) {
-      const name = optional(input.name, 160)
-      const address = optional(input.address, 300)
-      const phone = optional(input.phone, 32)
-      const { walk_minutes: walk, is_cafeteria: cafeteria = false, solo_friendly: solo, food_category_ids: food } = input
-      if (!name || !address || (phone && !/^[0-9+() .-]+$/.test(phone)) || typeof walk !== 'number'
-        || !Number.isInteger(walk) || walk < 0 || walk > 2147483647 || typeof cafeteria !== 'boolean'
-        || (solo != null && typeof solo !== 'boolean') || !Array.isArray(food) || food.length < 1 || food.length > 8) throw invalid()
-      return db.rpc('hanip_request_restaurant_with_categories', { p_data: { name, address, walk_minutes: walk, phone,
-        is_cafeteria: cafeteria, building: optional(input.building, 160), contractor: optional(input.contractor, 160),
-        solo_friendly: solo ?? null },
-        p_location_id: readId(String(input.location_category_id ?? '')), p_food_ids: [...new Set(food.map((value) => readId(String(value))))],
+      return db.rpc('hanip_request_restaurant_with_categories', restaurantFields(input), token)
+    },
+    save(id: number | null, input: Record<string, unknown>, token?: string, adminOnly = true) {
+      const expected = input.expected_updated_at
+      const reason = optional(input.reason, 500)
+      if (!reason || (id !== null && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected))))) {
+        throw new ApiError(422, 'INVALID_INPUT', '가게 변경 사유와 수정 시각을 확인해 주세요.')
+      }
+      return db.rpc('hanip_save_restaurant_facts', {
+        ...restaurantFields(input, true), p_id: id, p_expected: id === null ? null : expected, p_reason: reason, p_admin_only: adminOnly,
       }, token)
     },
     async list(admin: boolean, params: URLSearchParams, token?: string) {

@@ -35,6 +35,7 @@ interface RestaurantRow {
   hanip_solo_friendly: boolean | null
   hanip_food_codes: string[]
   hanip_closed_at: string | null
+  updated_at: string
 }
 
 interface MenuRow {
@@ -78,7 +79,7 @@ const restaurantFields = [
   'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
   'hanip_hours_verified_at',
   'hanip_walk_minutes', 'hanip_phone', 'hanip_is_cafeteria', 'hanip_building', 'hanip_contractor',
-  'hanip_solo_friendly', 'hanip_food_codes', 'hanip_closed_at',
+  'hanip_solo_friendly', 'hanip_food_codes', 'hanip_closed_at', 'updated_at',
 ].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
 
@@ -185,6 +186,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       tags: tagsByRestaurant.get(row.id)?.map(({ name }) => name) ?? [],
       tagIds: tagsByRestaurant.get(row.id)?.map(({ id }) => id) ?? [],
       status: row.hanip_closed_at === null ? 'open' : 'closed_permanently', infoVerifiedAt: row.hanip_hours_verified_at,
+      updatedAt: row.updated_at,
       hoursVerifiedAt: row.hanip_hours_verified_at,
       hours: hours.byRestaurant.get(row.id)?.hours ?? [],
       overrides: hours.byRestaurant.get(row.id)?.overrides ?? [],

@@ -75,6 +75,7 @@ function ReportQueue() {
       <Breadcrumbs items={[{ label: '신고 검토' }]} />
       <h1>신고 검토</h1>
       {hasLiveManagement && <div className="tagrow">
+        <Link className="inline-link" to="/admin/restaurants">가게 직접 등록·수정 →</Link>
         <Link className="inline-link" to="/admin/service-seasons">학기·방학 운영 기간 →</Link>
         <Link className="inline-link" to="/admin/categories/menu-types">메뉴 종류 관리 →</Link>
         <Link className="inline-link" to="/admin/categories/locations">위치 분류 관리 →</Link>

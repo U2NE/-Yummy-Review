@@ -27,7 +27,7 @@ import { LiveAdmin, MyReports } from './pages/LiveReports'
 import AdminSeasons from './pages/AdminSeasons'
 import AdminMenuTypes from './pages/AdminMenuTypes'
 import NewRestaurantReview from './pages/RestaurantReviewForm'
-import { AdminRestaurantRequests, MyRestaurantRequests, NewRestaurantRequest } from './pages/RestaurantRequests'
+import { AdminRestaurantEdit, AdminRestaurantRequests, AdminRestaurants, ManagedRestaurantEdit, MyRestaurantRequests, NewRestaurantRequest } from './pages/RestaurantRequests'
 import { AdminCorrections, MyCorrections } from './pages/LiveCorrections'
 import { AdminMenuContributions, MenuContribution } from './pages/MenuContribution'
 import { AdminOwnerRequests, MyOwnerRequests, NewOwnerRequest } from './pages/OwnerRequests'
@@ -79,6 +79,7 @@ export default function App() {
             <Route path="me/account-actions" element={hasLiveModeration ? <RequireMember><MyAccountActions /></RequireMember> : unavailable} />
             <Route path="me/account-appeals" element={hasLiveModeration ? <RequireMember><MyAccountAppeals /></RequireMember> : unavailable} />
             <Route path="owner" element={hasLiveManagement ? <RequireMember><LiveOwner /></RequireMember> : isLive ? unavailable : <Owner />} />
+            <Route path="owner/:id/info" element={hasLiveManagement ? <RequireMember><ManagedRestaurantEdit /></RequireMember> : unavailable} />
             <Route path="admin" element={hasLiveModeration ? <RequireMember><LiveAdmin /></RequireMember> : isLive ? unavailable : <Admin />} />
             <Route path="admin/rating-holds" element={hasLiveModeration ? <RequireMember><AdminRatingHolds /></RequireMember> : unavailable} />
             <Route path="admin/appeals" element={hasLiveModeration ? <RequireMember><AdminReviewAppeals /></RequireMember> : unavailable} />
@@ -94,6 +95,9 @@ export default function App() {
             <Route path="admin/categories/foods" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="foods" /></RequireMember> : unavailable} />
             <Route path="admin/categories/tags" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="tags" /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
+            <Route path="admin/restaurants" element={hasLiveManagement ? <RequireMember><AdminRestaurants /></RequireMember> : unavailable} />
+            <Route path="admin/restaurants/new" element={hasLiveManagement ? <RequireMember><AdminRestaurantEdit /></RequireMember> : unavailable} />
+            <Route path="admin/restaurants/:id/edit" element={hasLiveManagement ? <RequireMember><AdminRestaurantEdit /></RequireMember> : unavailable} />
             <Route path="admin/owner-requests" element={hasLiveManagement ? <RequireMember><AdminOwnerRequests /></RequireMember> : unavailable} />
             <Route path="admin/category-suggestions" element={hasLiveManagement ? <RequireMember><AdminCategorySuggestions /></RequireMember> : unavailable} />
             <Route path="admin/corrections" element={hasLiveManagement && hasLiveReviewMedia ? <RequireMember><AdminCorrections /></RequireMember> : unavailable} />
