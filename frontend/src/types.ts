@@ -215,7 +215,7 @@ export interface CorrectionRequest {
 }
 
 /** report_reasons.code */
-export type ReportReason = 'abuse' | 'privacy' | 'promotion' | 'false_info' | 'wrong_photo'
+export type ReportReason = 'abuse' | 'privacy' | 'promotion' | 'false_info' | 'other'
 
 /** reports */
 export interface Report {

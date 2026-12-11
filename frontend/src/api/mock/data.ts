@@ -187,7 +187,7 @@ export const reports: Report[] = [
   { id: 312, code: 'RPT-0312', target: { kind: 'review', reviewId: 108 }, reason: 'false_info', reporterName: '정문한상', createdAt: '2026-11-04T14:20:00+09:00', status: 'reviewing' },
   { id: 311, code: 'RPT-0311', target: { kind: 'review', reviewId: 109 }, reason: 'promotion', reporterName: '정문한상', createdAt: '2026-11-04T11:02:00+09:00', status: 'received' },
   { id: 310, code: 'RPT-0310', target: { kind: 'reply', reviewId: 110 }, reason: 'abuse', reporterName: '공대 라운지', createdAt: '2026-11-03T19:40:00+09:00', status: 'received' },
-  { id: 309, code: 'RPT-0309', target: { kind: 'review', reviewId: 111 }, reason: 'wrong_photo', reporterName: '초록식탁', createdAt: '2026-11-03T10:15:00+09:00', status: 'received' },
+  { id: 309, code: 'RPT-0309', target: { kind: 'review', reviewId: 111 }, reason: 'other', reporterName: '초록식탁', createdAt: '2026-11-03T10:15:00+09:00', status: 'received' },
 ]
 
 export const moderationActions: ModerationAction[] = [

@@ -1,22 +1,35 @@
 # 한입 (Yummy Review) 프론트엔드
 
-실제 Supabase 가게·메뉴·사진을 보는 방법은 [저장소 실행 안내](../README.md)에 있습니다. 아래 화면·테스트 계정 안내는 샘플 모드 기준입니다.
+`Hanip_UI_Mockup.html`의 화면을 React + Vite + TypeScript로 옮긴 것.
 
-`Hanip_UI_Mockup.html`의 화면을 React + Vite + TypeScript로 옮긴 것. 데이터는 지금 목(mock)으로 돌고, 백엔드가 준비되면 API 구현만 바꾼다.
+## 두 가지 실행 모드
+
+| 모드 | 조건 | 데이터 |
+|------|------|--------|
+| 실제 모드 | `.env.local`에 `VITE_HANIP_API_BASE`가 있음 | 백엔드(`/api/v1`)와 Supabase. 기능별로 `VITE_HANIP_*_ENABLED`를 켠 것만 보인다 |
+| 샘플 모드 | `VITE_HANIP_API_BASE`가 비어 있음 | `src/api/mock`의 메모리 데이터 (새로고침하면 초기화) |
+
+실제 모드의 설정, 로그인(학교 이메일 인증 회원), 기능과 API는 [저장소 README](../README.md)가 기준이다. `docs/api-spec.md`는 12-08 초안이라 현재 API와 다르다.
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm run build
+npm run build    # 백엔드 파일도 타입 검사하므로 backend에서 먼저 npm ci 필요
 ```
 
-## 로그인 정책
+---
+
+# 샘플 모드
+
+아래 내용은 **샘플 모드에만** 해당한다. 실제 모드는 로그인·신고 정책이 다르다.
+
+## 로그인 정책 (샘플)
 
 - 일반 사용자는 로그인하지 않는다. 리뷰는 **닉네임 + 비밀번호**로 쓰고, 수정·삭제할 때 그 비밀번호를 확인한다.
 - **사장(가게 관리자)과 서비스 관리자(운영팀)만** `/login`으로 로그인한다. 계정은 운영팀이 가게 확인 후 발급한다.
 - 목 테스트 계정: 사장 `owner` / `owner1234`, 관리자 `admin` / `admin1234`. 예시 리뷰 비밀번호는 모두 `1234`.
 
-## 화면과 경로
+## 화면과 경로 (샘플)
 
 | 화면 | 경로 | 로그인 |
 |------|------|--------|
@@ -36,15 +49,15 @@ npm run build
 src/
   types.ts            스키마 v0.3 테이블을 옮긴 도메인 타입
   api/types.ts        HanipApi 인터페이스 (화면이 쓰는 함수 전부)
-  api/index.ts        api = mockApi  ← 백엔드 연결 시 이 줄만 교체
+  api/index.ts        VITE_HANIP_API_BASE가 있으면 http API, 없으면 mockApi
   api/mock/           목 데이터와 메모리 구현 (새로고침하면 초기화)
   lib/format.ts       금액·날짜 포맷, R-01 평점 표시 규칙
   styles/mockup.css   목업 CSS 원본 그대로 (body[data-screen]으로 테마 전환)
   components/         Layout, MenuCard, ReviewItem, SideNav, Dialog/Toast 등
-  pages/              9개 화면
+  pages/              화면 (Live*·Owner*·Admin* 등 실제 모드 전용 화면 포함)
 ```
 
-## 반영한 업무 규칙
+## 반영한 업무 규칙 (샘플)
 
 - R-01: 평가 인원 3명 미만이면 평점 대신 인원만 표시 (`toRating`)
 - R-02: 가게 평점은 가게 리뷰로만 집계 (메뉴 평점과 따로 보여 줌)
@@ -54,9 +67,9 @@ src/
 - R-15: 가격·영업 정보에 마지막 확인일, 가격 수정 시 확인일 갱신·이력 기록
 - R-12·R-18: 사장은 리뷰를 직접 지우지 못하고 신고만 함 (운영팀 검토)
 - R-21: 수정한 리뷰는 '수정됨' 표시
-- R-31: 자동 임시 숨김된 신고를 관리자 목록 맨 위에
+- 신고는 사장만 하고, 신고만으로 숨겨지지 않음 (실제 모드는 회원 3명 신고 시 임시 숨김)
 
-## 아직 안 된 것
+## 샘플 모드에서 안 되는 것
 
 - 사진 업로드, 메뉴 추가, 가게 리뷰 작성(W-08)
 - 사이드 메뉴의 두 번째 항목부터 (누르면 "준비 중" 안내)

@@ -1,12 +1,8 @@
 import type { ModerationActionCode, ReportReason, ReviewStatus } from '../types'
+import { reportReasons } from '../api/moderation'
 
-export const reportReasonLabel: Record<ReportReason, string> = {
-  abuse: '욕설·인신공격',
-  privacy: '개인정보 노출',
-  promotion: '홍보·바이럴',
-  false_info: '부정확한 정보',
-  wrong_photo: '다른 메뉴의 사진',
-}
+/** 샘플 모드도 실제 API(`reportReasons`)와 같은 사유 코드·문구를 쓴다. */
+export const reportReasonLabel = Object.fromEntries(reportReasons) as Record<ReportReason, string>
 
 export const reviewStatusLabel: Record<ReviewStatus, string> = {
   public: '공개 중',
@@ -15,7 +11,7 @@ export const reviewStatusLabel: Record<ReviewStatus, string> = {
 }
 
 export const actionLabel: Record<ModerationActionCode, string> = {
-  keep_public: '유지 (공개)',
+  keep_public: '공개 유지',
   hide: '숨김',
-  delete: '삭제',
+  delete: '운영 삭제',
 }
