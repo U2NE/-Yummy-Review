@@ -71,8 +71,10 @@ export type DraftInput = Omit<MenuReviewInput, 'overallScore'> & { overallScore:
 export type PhotoPurpose = 'review' | 'evidence' | { restaurantId: Id; memberSubmission: boolean }
 export interface ReviewDraft {
   id: string
-  menu_id: string
-  menu_name: string
+  review_type: 'menu' | 'restaurant'
+  menu_id: string | null
+  menu_name: string | null
+  restaurant_id: string
   restaurant_name: string
   updated_at: string
   photo_assets?: ReviewPhoto[]
@@ -81,9 +83,17 @@ export interface ReviewDraft {
     taste_score: number | null
     value_score: number | null
     portion_score: number | null
+    scores?: Record<string, number>
     comment: string | null
     sponsored: boolean
   }
+}
+
+interface RestaurantDraftInput {
+  overall_score: number | null
+  scores: Record<string, number>
+  comment?: string
+  sponsored: boolean
 }
 
 export function fromRow(row: ReviewRow): Review {
@@ -192,12 +202,12 @@ export const reviewsApi = {
   async restore(id: Id) {
     await call<{ data: ReviewRow }>(`/reviews/${id}/restore`, await token(true), 'POST')
   },
-  async saveRestaurant(restaurantId: Id, input: {
-    overall_score: number; scores: Record<string, number>; comment?: string; sponsored: boolean; photo_ids?: string[]
-  }, review?: RestaurantReview) {
+  async saveRestaurant(restaurantId: Id, input: RestaurantDraftInput & { overall_score: number; photo_ids?: string[] },
+    review?: RestaurantReview, draft?: ReviewDraft | null) {
     const path = review ? `/reviews/${review.id}` : '/reviews'
     await accountRequest(path, review ? 'PATCH' : 'POST', { ...input, review_type: 'restaurant',
-      ...(review ? { expected_updated_at: review.updatedAt } : { restaurant_id: String(restaurantId) }) })
+      ...(review ? { expected_updated_at: review.updatedAt } : { restaurant_id: String(restaurantId),
+        ...(draft ? { draft_id: draft.id, expected_draft_updated_at: draft.updated_at } : {}) }) })
   },
   async managedReviews(restaurantId: Id, page: number) {
     const result = await accountRequest<ReviewPage>(`/manage/restaurants/${restaurantId}/reviews?page=${page}`)
@@ -205,6 +215,14 @@ export const reviewsApi = {
   },
   async findDraft(id: Id) {
     return (await accountRequest<{ data: ReviewDraft[] }>(`/me/drafts?menu_id=${id}&page_size=1`)).data[0] ?? null
+  },
+  async findRestaurantDraft(id: Id) {
+    return (await accountRequest<{ data: ReviewDraft[] }>(`/me/drafts?restaurant_id=${id}&page_size=1`)).data[0] ?? null
+  },
+  async saveRestaurantDraft(restaurantId: Id, payload: RestaurantDraftInput, draft: ReviewDraft | null, photoIds?: string[]) {
+    return (await accountRequest<{ data: ReviewDraft }>(draft ? `/me/drafts/${encodeURIComponent(draft.id)}` : '/me/drafts',
+      draft ? 'PATCH' : 'POST', { payload, review_type: 'restaurant', photo_ids: photoIds,
+        ...(draft ? { expected_updated_at: draft.updated_at } : { restaurant_id: String(restaurantId) }) })).data
   },
   drafts: (page: number) => accountRequest<{ data: ReviewDraft[]; meta: ReviewPage['meta'] }>(`/me/drafts?page=${page}`),
   async saveDraft(menuId: Id, body: DraftInput, draft: ReviewDraft | null, photoIds?: string[]) {

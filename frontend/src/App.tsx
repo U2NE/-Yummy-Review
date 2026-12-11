@@ -62,7 +62,7 @@ export default function App() {
             <Route path="write" element={write} />
             <Route path="write/add-menu" element={hasLiveReviewMedia ? <RequireMember school><MenuContribution /></RequireMember> : unavailable} />
             <Route path="write/:menuId" element={write} />
-            <Route path="write/restaurant/:restaurantId" element={hasLiveReviews ? <RequireMember school><NewRestaurantReview /></RequireMember> : unavailable} />
+            <Route path="write/restaurant/:restaurantId" element={hasLiveReviews ? <RequireMember><NewRestaurantReview /></RequireMember> : unavailable} />
             <Route path="reviews/:reviewId/edit" element={edit} />
             <Route path="me/reviews" element={hasLiveReviews ? <RequireMember><MyReviews /></RequireMember> : unavailable} />
             <Route path="me/reviews/:id/revisions" element={hasLiveReviews ? <RequireMember><MyReviewRevisions /></RequireMember> : unavailable} />

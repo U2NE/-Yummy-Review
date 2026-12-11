@@ -67,6 +67,17 @@ function score(value: unknown, optional = false) {
   throw new ApiError(422, 'INVALID_INPUT', '별점은 1점부터 5점까지 0.5점 단위로 입력해 주세요.')
 }
 
+function readRestaurantScores(value: unknown) {
+  if (value != null && (typeof value !== 'object' || Array.isArray(value))) {
+    throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰의 항목별 점수를 확인해 주세요.')
+  }
+  const entries = Object.entries(value ?? {})
+  if (entries.some(([key]) => !restaurantScoreKeys.has(key))) {
+    throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰의 항목별 점수를 확인해 주세요.')
+  }
+  return Object.fromEntries(entries.filter(([, rating]) => rating != null).map(([key, rating]) => [key, score(rating)]))
+}
+
 export function createReviews(db: Supabase) {
   async function signed(rpc: string, args: object, token: string | undefined) {
     const row = await db.rpc<ReviewData>(rpc, args, token)
@@ -110,22 +121,30 @@ export function createReviews(db: Supabase) {
     async saveRestaurant(body: Record<string, unknown>, id: number | null, token?: string) {
       const permitted = new Set(['review_type', 'overall_score', 'scores', 'comment', 'sponsored', 'photo_ids',
         id === null ? 'restaurant_id' : 'expected_updated_at'])
+      if (id === null) {
+        permitted.add('draft_id')
+        permitted.add('expected_draft_updated_at')
+      }
       const { scores, comment, expected_updated_at: expected, sponsored = false } = body
       if (Object.keys(body).some((key) => !permitted.has(key))
-        || (scores != null && (typeof scores !== 'object' || Array.isArray(scores)))
         || (comment != null && (typeof comment !== 'string' || [...comment].length > 1000))
         || typeof sponsored !== 'boolean'
         || (id !== null && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected))))) {
         throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰 입력값을 확인해 주세요.')
       }
-      const entries = Object.entries(scores ?? {})
-      if (entries.some(([key]) => !restaurantScoreKeys.has(key))) {
-        throw new ApiError(422, 'INVALID_INPUT', '가게 리뷰의 항목별 점수를 확인해 주세요.')
+      const args = { p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
+        p_rating: score(body.overall_score), p_scores: readRestaurantScores(scores),
+        p_comment: comment ?? null, p_sponsored: sponsored, p_photo_ids: reviewPhotoIds(body.photo_ids) }
+      if (body.draft_id !== undefined) {
+        const version = body.expected_draft_updated_at
+        if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) {
+          throw new ApiError(422, 'INVALID_INPUT', '초안의 저장 시각을 확인해 주세요.')
+        }
+        return signed('hanip_post_restaurant_draft', {
+          ...args, p_draft_id: readId(String(body.draft_id)), p_expected_updated_at: version,
+        }, token)
       }
-      return signed('hanip_save_restaurant_review_with_photos', { p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
-        p_review_id: id, p_expected_updated_at: expected ?? null, p_rating: score(body.overall_score),
-        p_scores: Object.fromEntries(entries.filter(([, value]) => value != null).map(([key, value]) => [key, score(value)])),
-        p_comment: comment ?? null, p_sponsored: sponsored, p_photo_ids: reviewPhotoIds(body.photo_ids) }, token)
+      return signed('hanip_save_restaurant_review_with_photos', { ...args, p_review_id: id, p_expected_updated_at: expected ?? null }, token)
     },
     async restaurantRatings(ids: number[]) {
       const ratings = new Map<number, RestaurantRatingRow>()
@@ -139,23 +158,37 @@ export function createReviews(db: Supabase) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')
       const menu = params.get('menu_id')
-      const result = await db.rpc<{ items: ReviewData[]; total: number }>('hanip_list_drafts',
-        { p_menu_id: menu === null ? null : readId(menu), p_limit: page_size, p_offset: offset }, token)
+      const restaurant = params.get('restaurant_id')
+      if (menu !== null && restaurant !== null) throw new ApiError(422, 'INVALID_INPUT', '초안 조회 대상은 하나만 선택해 주세요.')
+      const filter = restaurant === null ? { p_menu_id: menu === null ? null : readId(menu) } : { p_restaurant_id: readId(restaurant) }
+      const result = await db.rpc<{ items: ReviewData[]; total: number }>(restaurant === null ? 'hanip_list_drafts' : 'hanip_list_restaurant_drafts',
+        { ...filter, p_limit: page_size, p_offset: offset }, token)
       return { data: await withReviewPhotos(db, result.items, token), meta: { page, page_size, total: result.total } }
     },
     async saveDraft(body: Record<string, unknown>, id: number | null, token: string | undefined) {
       const payload = body.payload
+      const restaurant = body.review_type === 'restaurant'
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)
-        || (id === null && body.review_type !== 'menu')
+        || (id === null && body.review_type !== 'menu' && !restaurant)
+        || (restaurant && body.menu_id != null) || (!restaurant && body.restaurant_id != null)
         || (id !== null && (typeof body.expected_updated_at !== 'string' || !Number.isFinite(Date.parse(body.expected_updated_at))))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰 초안 입력을 확인해 주세요.')
       }
       const input = payload as Record<string, unknown>
       const { comment, sponsored = false } = input
+      const allowed = restaurant ? ['overall_score', 'scores', 'comment', 'sponsored'] : writeFields
       if ((comment != null && (typeof comment !== 'string' || [...comment].length > 1000))
         || typeof sponsored !== 'boolean'
-        || Object.keys(input).some((field) => !writeFields.includes(field as typeof writeFields[number]))) {
+        || Object.keys(input).some((field) => !(allowed as readonly string[]).includes(field))) {
         throw new ApiError(422, 'INVALID_INPUT', '리뷰 초안 입력을 확인해 주세요.')
+      }
+      if (restaurant) {
+        return signed('hanip_save_restaurant_draft', {
+          p_draft_id: id, p_restaurant_id: id === null ? readId(String(body.restaurant_id ?? '')) : null,
+          p_expected_updated_at: body.expected_updated_at ?? null, p_rating: score(input.overall_score, true),
+          p_scores: readRestaurantScores(input.scores), p_comment: comment ?? null,
+          p_sponsored: sponsored, p_photo_ids: reviewPhotoIds(body.photo_ids),
+        }, token)
       }
       return signed('hanip_save_draft_with_photos', {
         p_draft_id: id, p_menu_id: id === null ? readId(String(body.menu_id ?? '')) : null,

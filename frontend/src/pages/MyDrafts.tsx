@@ -34,11 +34,12 @@ export default function MyDrafts() {
       {drafts.data.data.length === 0 && <p>임시 저장한 리뷰가 없어요.</p>}
       {drafts.data.data.map((draft) => <div className="menu-row" key={draft.id}>
         <div className="row-info">
-          <h3>{draft.menu_name}</h3>
-          <p>{draft.restaurant_name} · {dotDateTime(draft.updated_at)}</p>
+          <h3>{draft.menu_name ?? draft.restaurant_name}</h3>
+          <p>{draft.menu_id ? draft.restaurant_name : '가게 리뷰'} · {dotDateTime(draft.updated_at)}</p>
           {draft.payload.comment && <p>{draft.payload.comment.length > 100 ? draft.payload.comment.slice(0, 100) + '…' : draft.payload.comment}</p>}
         </div>
-        <Link className="btn outline" to={`/write/${encodeURIComponent(draft.menu_id)}`}>이어쓰기 ↗</Link>
+        <Link className="btn outline" to={draft.menu_id ? `/write/${encodeURIComponent(draft.menu_id)}`
+          : `/write/restaurant/${encodeURIComponent(draft.restaurant_id)}`}>이어쓰기 ↗</Link>
         <button className="text-btn" type="button" disabled={busy} onClick={() => void remove(draft.id)}>삭제</button>
       </div>)}
       {(page > 1 || drafts.data.meta.total > drafts.data.meta.page_size) && <div className="form-actions">
