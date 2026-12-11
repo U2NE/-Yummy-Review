@@ -8,7 +8,7 @@ import { money } from '../lib/format'
 
 const labels: Record<string, string> = {
   reviews: '리뷰', drafts: '리뷰 초안', corrections: '정정 제보', price_history: '가격 이력', photos: '사진',
-  menus: '메뉴', categories: '음식 분류', hours: '영업시간·날짜 예외', name: '이름', price: '가격',
+  menus: '메뉴', categories: '음식 분류', tags: '가게 태그', hours: '영업시간·날짜 예외', name: '이름', price: '가격',
   sale_status: '판매 상태', components: '구성', address: '주소', phone: '전화번호', business_status: '영업 상태',
   manager_access: '원본 가게의 관리 권한은 대표 가게에 자동으로 부여되지 않아요.',
   same_record: '이동할 원본과 남길 대상이 같아요.', different_restaurant: '같은 가게에 등록된 메뉴만 병합할 수 있어요.',

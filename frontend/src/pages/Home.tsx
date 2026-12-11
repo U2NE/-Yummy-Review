@@ -18,6 +18,7 @@ export default function Home() {
   const restaurantMode = isLive && params.get('mode') === 'restaurants'
   const locationId = searchId(params.get('location'))
   const categoryId = searchId(params.get('food'))
+  const tagId = isLive ? searchId(params.get('tag')) : undefined
   const menuTypeId = searchId(params.get('type'))
   const openNow = isLive && params.get('open') === '1'
   const excludeSoldout = isLive && params.get('in_stock') === '1'
@@ -55,17 +56,18 @@ export default function Home() {
   const locations = useAsync(() => api.listLocations(), [])
   const categories = useAsync(() => api.listFoodCategories(), [])
   const types = useAsync(api.listMenuTypes, [])
-  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, locationId, openNow, maxPrice, maxWalk,
+  const tags = useAsync(api.listTags, [])
+  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk,
     menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, cafeteria, soloOrder: solo, maxSpiciness, portion, sort: menuSort }),
-    [restaurantMode, q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, cafeteria, solo, maxSpiciness, portion, menuSort])
-  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, locationId, openNow, maxWalk,
+    [restaurantMode, q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, cafeteria, solo, maxSpiciness, portion, menuSort])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, tagId, locationId, openNow, maxWalk,
     cafeteria, soloFriendly: solo, sort: restaurantSort }) : Promise.resolve([]),
-    [restaurantMode, q, categoryId, locationId, openNow, maxWalk, cafeteria, solo, restaurantSort])
+    [restaurantMode, q, categoryId, tagId, locationId, openNow, maxWalk, cafeteria, solo, restaurantSort])
   const visible = restaurantMode ? restaurants : menus
   const pageCount = Math.max(1, Math.ceil((visible.data?.length ?? 0) / pageSize))
   const page = isLive ? Math.min(requestedPage, pageCount) : 1
   const offset = (page - 1) * pageSize
-  const resettable = Boolean(q || locationId || categoryId || openNow || maxPrice !== undefined || maxWalk !== undefined
+  const resettable = Boolean(q || locationId || categoryId || tagId || openNow || maxPrice !== undefined || maxWalk !== undefined
     || excludeSoldout || menuTypeId !== undefined || cafeteria || solo || maxSpiciness !== undefined || portion)
   function showPage(next: number) {
     updateQuery({ page: next > 1 ? next : undefined })
@@ -217,6 +219,11 @@ export default function Home() {
             </select>
           </div>
           {isLive && <div className="filters catalog-constraints">
+            {Boolean(tags.data?.length) && <select className="chip" aria-label="가게 태그"
+              value={tagId ?? ''} onChange={(event) => updateQuery({ tag: event.target.value || undefined })}>
+              <option value="">모든 가게 태그</option>
+              {tags.data?.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            </select>}
             <label className="chip"><input type="checkbox" checked={openNow}
               onChange={(event) => updateQuery({ open: event.target.checked ? 1 : undefined })} /> 지금 영업 중</label>
             <label className="chip"><input type="checkbox" checked={cafeteria}
@@ -261,7 +268,7 @@ export default function Home() {
               </form>
             </>}
             {resettable && <button className="chip" onClick={() => updateQuery({
-              q: undefined, food: undefined, location: undefined, open: undefined, in_stock: undefined,
+              q: undefined, food: undefined, tag: undefined, location: undefined, open: undefined, in_stock: undefined,
               max_price: undefined, max_walk: undefined, type: undefined, cafeteria: undefined,
               solo: undefined, spice: undefined, portion: undefined,
             })}>조건 초기화</button>}

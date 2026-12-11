@@ -96,6 +96,7 @@ export default function RestaurantPage() {
                 {c}
               </span>
             ))}
+            {r.tagIds?.map((tagId, index) => <Link className="tag" key={tagId} to={`/search?mode=restaurants&tag=${tagId}`}>{r.tags[index]}</Link>)}
             <span className="tag gray">{locationName}</span>
             {r.isCafeteria && <span className="tag gray">학식당</span>}
             {r.tags.map((t) => (

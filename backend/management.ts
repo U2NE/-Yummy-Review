@@ -115,13 +115,23 @@ export function createManagement(db: Supabase) {
       return photo === undefined ? db.rpc<object>('hanip_save_menu_with_type', args, token)
         : db.rpc<object>('hanip_managed_menu_save_photo', { ...args, p_set_photo: true, p_photo_id: photo }, token)
     },
-    changeCategory(kind: 'menu_types' | 'locations' | 'foods', id: number | null, name: unknown, remove: boolean, token?: string) {
+    changeCategory(kind: 'menu_types' | 'locations' | 'foods' | 'tags', id: number | null, name: unknown, remove: boolean, token?: string) {
       if (!remove && (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 80)) {
         throw new ApiError(422, 'INVALID_INPUT', '분류 이름을 확인해 주세요.')
       }
       const args = { p_id: id, p_name: name ?? null, p_delete: remove }
       return kind === 'menu_types' ? db.rpc('hanip_change_menu_type', args, token)
         : db.rpc('hanip_change_catalog_category', { ...args, p_kind: kind }, token)
+    },
+    replaceTags(id: number, input: Record<string, unknown>, token?: string) {
+      const { tag_ids: tags, expected_tag_ids: expected } = input
+      if (!Array.isArray(tags) || !Array.isArray(expected)) {
+        throw new ApiError(422, 'INVALID_INPUT', '가게 태그 선택을 확인해 주세요.')
+      }
+      return db.rpc('hanip_replace_restaurant_tags', {
+        p_restaurant_id: id, p_ids: tags.map((value) => readId(String(value))),
+        p_expected: expected.map((value) => readId(String(value))),
+      }, token)
     },
     reply(id: number, action: 'create' | 'update' | 'remove', body: unknown, token?: string) {
       if (action !== 'remove' && (typeof body !== 'string' || !body.trim() || [...body.trim()].length > 500)) {

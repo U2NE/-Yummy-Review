@@ -26,6 +26,7 @@ export type CompareSort = 'price_asc' | 'rating_desc' | 'distance_asc'
 export interface MenuQuery {
   q?: string
   categoryId?: Id
+  tagId?: Id
   locationId?: Id
   openNow?: boolean
   maxPrice?: number
@@ -42,6 +43,7 @@ export interface MenuQuery {
 export interface RestaurantQuery {
   q?: string
   categoryId?: Id
+  tagId?: Id
   locationId?: Id
   openNow?: boolean
   maxWalk?: number
@@ -117,6 +119,7 @@ export interface HanipApi {
   listLocations(): Promise<LocationCategory[]>
   listFoodCategories(): Promise<FoodCategory[]>
   listMenuTypes(): Promise<MenuType[]>
+  listTags(): Promise<MenuType[]>
   getHomeStats(): Promise<{ restaurants: number; menus: number; reviews: number }>
 
   // 일반 사용자 조회 (S-03~S-08)

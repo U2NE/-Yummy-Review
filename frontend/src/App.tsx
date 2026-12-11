@@ -90,6 +90,7 @@ export default function App() {
             <Route path="admin/categories/menu-types" element={hasLiveManagement ? <RequireMember><AdminMenuTypes /></RequireMember> : unavailable} />
             <Route path="admin/categories/locations" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="locations" /></RequireMember> : unavailable} />
             <Route path="admin/categories/foods" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="foods" /></RequireMember> : unavailable} />
+            <Route path="admin/categories/tags" element={hasLiveManagement ? <RequireMember><AdminMenuTypes kind="tags" /></RequireMember> : unavailable} />
             <Route path="admin/restaurant-requests" element={hasLiveReviews ? <RequireMember><AdminRestaurantRequests /></RequireMember> : unavailable} />
             <Route path="admin/owner-requests" element={hasLiveManagement ? <RequireMember><AdminOwnerRequests /></RequireMember> : unavailable} />
             <Route path="admin/category-suggestions" element={hasLiveManagement ? <RequireMember><AdminCategorySuggestions /></RequireMember> : unavailable} />

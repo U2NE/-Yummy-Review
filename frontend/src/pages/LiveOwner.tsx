@@ -15,13 +15,14 @@ import OwnerReviews from './OwnerReviews'
 import OwnerManagers from './OwnerManagers'
 import { CorrectionList } from './LiveCorrections'
 import OwnerInsights from './OwnerInsights'
+import OwnerTags from './OwnerTags'
 
 export default function LiveOwner() {
   const { member } = useAccount()
   const [params] = useSearchParams()
   const restaurants = useAsync(managementApi.restaurants, [])
   const [selected, setSelected] = useState<Id | null>(null)
-  const [tab, setTab] = useState<'menus' | 'hours' | 'reviews' | 'managers' | 'corrections' | 'stats'>(() => params.get('tab') === 'managers' ? 'managers' : 'menus')
+  const [tab, setTab] = useState<'menus' | 'hours' | 'reviews' | 'managers' | 'corrections' | 'stats' | 'tags'>(() => params.get('tab') === 'managers' ? 'managers' : 'menus')
   if (restaurants.error) return <ErrorBox error={restaurants.error} />
   if (!restaurants.data) return <Loading />
   const restaurant = restaurants.data.find((item) => item.id === selected) ?? restaurants.data[0]
@@ -43,6 +44,7 @@ export default function LiveOwner() {
         <div className="tabbar" aria-label="가게 관리 항목">
           <button className={currentTab === 'menus' ? 'active' : ''} onClick={() => setTab('menus')}>메뉴</button>
           <button className={currentTab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>영업시간</button>
+          <button className={currentTab === 'tags' ? 'active' : ''} onClick={() => setTab('tags')}>가게 태그</button>
           <button className={currentTab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>리뷰·답글</button>
           {hasLiveReviewMedia && <button className={currentTab === 'corrections' ? 'active' : ''} onClick={() => setTab('corrections')}>정정 제보</button>}
           <button className={currentTab === 'stats' ? 'active' : ''} onClick={() => setTab('stats')}>평점·후기 통계</button>
@@ -54,6 +56,8 @@ export default function LiveOwner() {
           <OwnerHours key={restaurant.id} restaurantId={restaurant.id} />
         </>}
         {currentTab === 'reviews' && <OwnerReviews key={restaurant.id} restaurantId={restaurant.id} />}
+        {currentTab === 'tags' && <OwnerTags key={`${restaurant.id}:${restaurant.tagIds?.join(',') ?? ''}`}
+          restaurant={restaurant} onDone={restaurants.reload} />}
         {currentTab === 'corrections' && <CorrectionList key={restaurant.id} scope="owner" restaurantId={restaurant.id} />}
         {currentTab === 'stats' && <OwnerInsights key={restaurant.id} restaurantId={restaurant.id} />}
         {currentTab === 'managers' && <OwnerManagers key={restaurant.id} restaurant={restaurant} isAdmin={Boolean(member?.is_server_admin)} />}

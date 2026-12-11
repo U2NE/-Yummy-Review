@@ -7,7 +7,7 @@ import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import type { MenuType } from '../types'
 
-const titles = { menu_types: '메뉴 종류', locations: '위치 분류', foods: '음식 분류' }
+const titles = { menu_types: '메뉴 종류', locations: '위치 분류', foods: '음식 분류', tags: '가게 태그' }
 
 export default function AdminMenuTypes({ kind = 'menu_types' }: { kind?: CategoryKind }) {
   const { member } = useAccount()

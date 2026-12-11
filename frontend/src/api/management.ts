@@ -2,7 +2,7 @@ import type { DayOverride, Id, Menu, MenuType, Restaurant, RestaurantHours } fro
 import { accountRequest, hasLiveReviews } from './reviews'
 
 export const hasLiveManagement = hasLiveReviews && import.meta.env.VITE_HANIP_MANAGEMENT_ENABLED === 'true'
-export type CategoryKind = 'menu_types' | 'locations' | 'foods'
+export type CategoryKind = 'menu_types' | 'locations' | 'foods' | 'tags'
 
 export const managedStatuses = [
   ['on_sale', '판매 중'], ['seasonal', '시즌 한정'], ['discontinued', '판매 종료'], ['unreleased', '출시 전 비공개'],
@@ -121,6 +121,9 @@ export const managementApi = {
   },
   async removeCategory(kind: CategoryKind, id: Id) {
     await accountRequest(`/admin/categories/${kind}/${id}`, 'DELETE')
+  },
+  async replaceTags(id: Id, tags: Id[], expected: Id[]) {
+    await accountRequest(`/manage/restaurants/${id}/tags`, 'PUT', { tag_ids: tags, expected_tag_ids: expected })
   },
   async changeReply(id: Id, method: 'POST' | 'PATCH' | 'DELETE', body: string) {
     await accountRequest(`/manage/reviews/${id}/reply`, method, method === 'DELETE' ? undefined : { body })

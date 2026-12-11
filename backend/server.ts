@@ -300,6 +300,11 @@ const server = createServer(async (request, response) => {
       if (id === 'restaurants' && extra === 'stats' && method === 'GET') {
         return send(response, 200, { data: await management.insights(readId(child), url.searchParams, token) })
       }
+      if (id === 'restaurants' && extra === 'tags' && method === 'PUT') {
+        await management.replaceTags(readId(child), await readJson(request), token)
+        catalog.invalidate()
+        return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+      }
       if (corrections && id === 'restaurants' && extra === 'corrections' && method === 'GET') {
         return send(response, 200, await corrections.list('owner', readId(child), url.searchParams, token))
       }
@@ -378,7 +383,7 @@ const server = createServer(async (request, response) => {
       }
       return send(response, 200, { data: await catalog.seasons() })
     }
-    if (management && resource === 'admin' && id === 'categories' && (child === 'menu_types' || child === 'locations' || child === 'foods')) {
+    if (management && resource === 'admin' && id === 'categories' && (child === 'menu_types' || child === 'locations' || child === 'foods' || child === 'tags')) {
       const token = accessToken(request)
       if (!(await management.access(token)).is_server_admin) throw new ApiError(403, 'FORBIDDEN', '서비스 관리자만 변경할 수 있어요.')
       if (method === 'GET' && !extra) return send(response, 200, { data: (await catalog.categories())[child] })

@@ -5,7 +5,7 @@ export function createCategorySuggestions(db: Supabase) {
   return {
     submit(input: Record<string, unknown>, token?: string) {
       const { kind, name } = input
-      if ((kind !== 'locations' && kind !== 'foods' && kind !== 'menu_types')
+      if ((kind !== 'locations' && kind !== 'foods' && kind !== 'menu_types' && kind !== 'tags')
         || typeof name !== 'string' || !name.trim() || [...name.trim()].length > 60) {
         throw new ApiError(422, 'INVALID_INPUT', '제안할 분류와 이름을 확인해 주세요.')
       }

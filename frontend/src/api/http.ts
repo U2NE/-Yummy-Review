@@ -12,6 +12,7 @@ interface Categories {
   locations: LocationCategory[]
   foods: FoodCategory[]
   menu_types: MenuType[]
+  tags: MenuType[]
 }
 
 const order: Record<MenuSort, string> = { latest: 'latest', price: 'price_asc', rating: 'rating_desc', reviews: 'reviews_desc' }
@@ -54,12 +55,14 @@ export function createHttpApi(base: string): HanipApi {
     listLocations: async () => (await categories()).locations,
     listFoodCategories: async () => (await categories()).foods,
     listMenuTypes: async () => (await categories()).menu_types,
+    listTags: async () => (await categories()).tags,
     getHomeStats: () => data('/home-stats'),
-    listMenus: ({ q, categoryId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout,
+    listMenus: ({ q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout,
       maxSpiciness, portion, soloOrder, cafeteria, sort = 'latest' }) => {
       const query = new URLSearchParams({ sort: order[sort] })
       if (q) query.set('q', q)
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
+      if (tagId !== undefined) query.set('tag_id', String(tagId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       if (openNow) query.set('open_now', 'true')
       if (maxPrice !== undefined) query.set('max_price', String(maxPrice))
@@ -72,10 +75,11 @@ export function createHttpApi(base: string): HanipApi {
       if (cafeteria) query.set('cafeteria', 'true')
       return menus('/menus', query)
     },
-    listRestaurants: ({ q, categoryId, locationId, openNow, maxWalk, cafeteria, soloFriendly, sort = 'latest' }) => {
+    listRestaurants: ({ q, categoryId, tagId, locationId, openNow, maxWalk, cafeteria, soloFriendly, sort = 'latest' }) => {
       const query = new URLSearchParams({ sort: sort === 'name' ? 'name_asc' : 'latest' })
       if (q) query.set('q', q)
       if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
+      if (tagId !== undefined) query.set('tag_id', String(tagId))
       if (locationId !== undefined) query.set('location_id', String(locationId))
       if (openNow) query.set('open_now', 'true')
       if (maxWalk !== undefined) query.set('max_walk_minutes', String(maxWalk))

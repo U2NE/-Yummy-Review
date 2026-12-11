@@ -63,6 +63,7 @@ export interface Restaurant {
   walkMinutes: number | null
   categoryIds: Id[] // restaurant_categories (M:N)
   tags: string[] // restaurant_tags
+  tagIds?: Id[]
   status: RestaurantStatus
   phone?: string
   isCafeteria?: boolean

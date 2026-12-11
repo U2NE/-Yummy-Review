@@ -8,8 +8,8 @@ import { useAccount } from '../lib/account'
 import { dotDateTime } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
-const categories: Record<CategoryKind, string> = { locations: '위치 분류', foods: '음식 분류', menu_types: '메뉴 종류' }
-const searchParams: Record<CategoryKind, string> = { locations: 'location', foods: 'food', menu_types: 'type' }
+const categories: Record<CategoryKind, string> = { locations: '위치 분류', foods: '음식 분류', menu_types: '메뉴 종류', tags: '가게 태그' }
+const searchParams: Record<CategoryKind, string> = { locations: 'location', foods: 'food', menu_types: 'type', tags: 'tag' }
 const statuses = { pending: '검토 중', applied: '반영됨', rejected: '반려됨' }
 
 export function MyCategorySuggestions() {

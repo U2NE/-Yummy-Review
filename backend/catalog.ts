@@ -10,7 +10,7 @@ const emptyRating: RatingSummary = { average: null, raters: 0, reviewCount: 0 }
 interface CategoryRow {
   id: number
   name: string
-  kind: 'locations' | 'foods'
+  kind: 'locations' | 'foods' | 'tags'
   legacy_value: string | null
 }
 
@@ -139,6 +139,19 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
     const locations = categories.filter(({ kind }) => kind === 'locations')
     const locationIds = new Map(locations.map(({ id, legacy_value }) => [legacy_value, id]))
     const foods = categories.filter(({ kind }) => kind === 'foods')
+    const tags = categories.filter(({ kind }) => kind === 'tags')
+    const tagLinks = tags.length ? await db.all<{ restaurant_id: number; tag_id: number }>('hanip_restaurant_tags', {
+      select: 'restaurant_id,tag_id', order: 'restaurant_id.asc,tag_id.asc',
+    }) : []
+    const tagsByRestaurant = new Map<number, MenuType[]>()
+    const tagById = new Map(tags.map(({ id, name }) => [id, { id, name }]))
+    for (const { restaurant_id, tag_id } of tagLinks) {
+      const tag = tagById.get(tag_id)
+      if (!tag) continue
+      const selected = tagsByRestaurant.get(restaurant_id) ?? []
+      selected.push(tag)
+      tagsByRestaurant.set(restaurant_id, selected)
+    }
     const cuisines = new Map(foods.map((category) => [category.legacy_value, category]))
     const restaurantCategories = new Map<number, Set<number>>()
     for (const menu of menus) {
@@ -168,7 +181,9 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       categoryIds: [...(explicitFoods.get(row.id) ?? restaurantCategories.get(row.id) ?? [])],
       walkMinutes: row.hanip_walk_minutes, phone: row.hanip_phone ?? undefined, isCafeteria: row.hanip_is_cafeteria,
       building: row.hanip_building ?? undefined, contractor: row.hanip_contractor ?? undefined,
-      soloFriendly: row.hanip_solo_friendly ?? undefined, tags: [],
+      soloFriendly: row.hanip_solo_friendly ?? undefined,
+      tags: tagsByRestaurant.get(row.id)?.map(({ name }) => name) ?? [],
+      tagIds: tagsByRestaurant.get(row.id)?.map(({ id }) => id) ?? [],
       status: row.hanip_closed_at === null ? 'open' : 'closed_permanently', infoVerifiedAt: row.hanip_hours_verified_at,
       hoursVerifiedAt: row.hanip_hours_verified_at,
       hours: hours.byRestaurant.get(row.id)?.hours ?? [],
@@ -180,7 +195,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       instagramPostCode: row.hanip_instagram_post_code ?? undefined,
     }]))
     const menuTypes = new Map(types.map((type) => [publicId(type.id), type]))
-    return { locations, foods, cuisines, menus, restaurantById, seasons: hours.seasons, menuTypes,
+    return { locations, foods, tags, cuisines, menus, restaurantById, seasons: hours.seasons, menuTypes,
       menuDetails: new Map(details.map((info) => [info.menu_id, info])) }
   }
 
@@ -292,9 +307,9 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       return (await cards({ ...state, menuDetails: known }, rows, undefined, token)).map((card) => card.menu)
     },
     async categories() {
-      const { locations, foods, menuTypes } = await snapshot()
+      const { locations, foods, tags, menuTypes } = await snapshot()
       return { locations: locations.map(({ id, name }) => ({ id, name })),
-        foods: foods.map(({ id, name }) => ({ id, name })), menu_types: [...menuTypes.values()], tags: [] }
+        foods: foods.map(({ id, name }) => ({ id, name })), menu_types: [...menuTypes.values()], tags: tags.map(({ id, name }) => ({ id, name })) }
     },
     async homeStats() {
       const data = await snapshot()
@@ -333,6 +348,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const location = params.has('location_id') ? readId(params.get('location_id')!) : null
       const food = params.has('food_category_id') ? readId(params.get('food_category_id')!) : null
       const requestedRestaurant = params.get('restaurant_id')
+      const tag = params.has('tag_id') ? readId(params.get('tag_id')!) : null
       const requestedType = params.get('menu_type_id')
       const restaurantFilter = restaurantId ?? (requestedRestaurant === null ? null : readId(requestedRestaurant))
       const typeFilter = compareType ?? (requestedType === null ? null : readId(requestedType))
@@ -370,6 +386,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           && (maxSpiciness === null || (details?.spiciness != null && details.spiciness <= maxSpiciness))
           && (location == null || restaurant.locationCategoryId === location)
           && (food == null || restaurant.categoryIds.includes(food))
+          && (tag === null || restaurant.tagIds?.includes(tag))
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))
           && (maxWalk === null || (restaurant.walkMinutes !== null && restaurant.walkMinutes <= maxWalk))
@@ -459,6 +476,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const location = params.has('location_id') ? readId(params.get('location_id')!) : null
       const food = params.has('food_category_id') ? readId(params.get('food_category_id')!) : null
       const sort = params.get('sort') ?? 'latest'
+      const tag = params.has('tag_id') ? readId(params.get('tag_id')!) : null
       const openNow = flag(params, 'open_now')
       const maxWalk = limit(params, 'max_walk_minutes')
       const cafeteria = flag(params, 'cafeteria')
@@ -473,6 +491,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         && (!soloFriendly || row.soloFriendly)
         && (location === null || row.locationCategoryId === location)
         && (food === null || row.categoryIds.includes(food))
+        && (tag === null || row.tagIds?.includes(tag))
         && (!openNow || todayHours(row.hours, row.overrides, data.seasons).status === 'open')
         && (maxWalk === null || (row.walkMinutes !== null && row.walkMinutes <= maxWalk))
         && (!search || row.name.toLocaleLowerCase('ko').includes(search)),
