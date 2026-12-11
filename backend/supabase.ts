@@ -71,6 +71,7 @@ const reviewErrors: Record<string, [number, string]> = {
   CATALOG_MERGE_BLOCKED: [409, '병합할 수 없는 항목이 있어요. 미리보기를 다시 확인해 주세요.'],
   SCHOOL_DOMAIN_NOT_ALLOWED: [422, '단국대학교에서 발급한 이메일 주소를 입력해 주세요.'],
   SCHOOL_CODE_RATE_LIMIT: [429, '인증을 여러 번 요청했어요. 잠시 뒤에 다시 시도해 주세요.'],
+  REPORT_RATE_LIMIT: [429, '신고를 여러 번 접수했어요. 잠시 뒤 다시 시도해 주세요.'],
   ACCOUNT_ACTION_SELF: [403, '자신의 계정 정지를 요청하거나 승인할 수 없어요.'],
   ACCOUNT_ACTION_UNCHANGED: [409, '현재 계정에 이미 적용된 상태예요.'],
   ACCOUNT_ACTION_EXISTS: [409, '이 계정의 정지 요청이 이미 승인 대기 중이에요.'],

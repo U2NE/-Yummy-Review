@@ -17,6 +17,7 @@ import { createAppeals } from './appeals.ts'
 import { createAccountActions } from './account-actions.ts'
 import { configuredSchoolMailer, createPrivateProfile, createSchoolVerification } from './school-verification.ts'
 import { createWithdrawal } from './withdrawal.ts'
+import { createSearchLimit } from './search-limit.ts'
 
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HOST = '127.0.0.1', PORT = '8787' } = process.env
 if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
@@ -32,6 +33,8 @@ const appeals = moderation && createAppeals(db)
 const accountActions = moderation && createAccountActions(db)
 const roleLookup = management ?? (moderation ? createManagement(db) : undefined)
 const catalog = createCatalog(db, reviews, management)
+const configuredSearchLimit = Number(process.env.HANIP_SEARCH_REQUESTS_PER_MINUTE)
+const limitSearch = createSearchLimit(Number.isSafeInteger(configuredSearchLimit) && configuredSearchLimit > 0 ? configuredSearchLimit : 300)
 const restaurantRequests = reviews && createRestaurantRequests(db)
 const corrections = reviews && createCorrections(db)
 const menuContributions = reviews && createMenuContributions(db)
@@ -487,6 +490,9 @@ const server = createServer(async (request, response) => {
       }
     }
     if (method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 요청 방식이에요.')
+    if (!id && (resource === 'menus' || resource === 'restaurants') && url.searchParams.get('q')?.trim()) {
+      limitSearch(request.socket.remoteAddress ?? 'unknown')
+    }
     if (resource === 'health' && !id) return send(response, 200, { data: { status: 'ok' } })
     if (resource === 'categories' && !id) return send(response, 200, { data: await catalog.categories() })
     if (resource === 'home-stats' && !id) return send(response, 200, { data: await catalog.homeStats() })
