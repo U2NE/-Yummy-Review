@@ -5,6 +5,7 @@ import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
 import { useAccount } from '../lib/account'
 import { dotDateTime, money } from '../lib/format'
+import { scheduleLabel } from '../lib/correction-schedule'
 import { useAsync } from '../lib/useAsync'
 import type { Id } from '../types'
 
@@ -57,6 +58,7 @@ function CorrectionCard({ row, scope, onDone }: { row: CorrectionEntry; scope: '
 
   function displayValue(value: CorrectionValue) {
     if (value == null) return '등록값 없음'
+    if (typeof value === 'object') return scheduleLabel(value)
     if (row.field_name === 'price_krw' && typeof value === 'number') return money(value)
     if (row.field_name === 'walk_minutes') return `${value}분`
     if (row.field_name === 'sale_status') return value === 'on_sale' ? '판매 중' : value === 'unreleased' ? '출시 전' : '판매 종료'
@@ -87,7 +89,7 @@ function CorrectionCard({ row, scope, onDone }: { row: CorrectionEntry; scope: '
     </div>
     <dl className="info-grid">
       <dt>{label} · 접수 당시</dt><dd>{displayValue(row.original_value)}</dd>
-      {scope !== 'mine' && row.current_value !== row.original_value && <>
+      {scope !== 'mine' && JSON.stringify(row.current_value) !== JSON.stringify(row.original_value) && <>
         <dt>현재 등록값</dt><dd>{displayValue(row.current_value)}</dd>
       </>}
       <dt>제보 내용</dt><dd>{displayValue(row.proposed_value)}</dd>

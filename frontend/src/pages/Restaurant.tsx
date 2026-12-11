@@ -264,7 +264,8 @@ export default function RestaurantPage() {
       </div>
       {!isLive && <CorrectionDialog open={correction} onClose={() => setCorrection(false)} target={{ restaurantId: r.id }} />}
       {hasLiveReviewMedia && <LiveCorrectionDialog key={r.id} open={correction} onClose={() => setCorrection(false)}
-        target={{ restaurantId: r.id }} values={{ name: r.name, address: r.address, phone: r.phone, walk_minutes: r.walkMinutes }} />}
+        target={{ restaurantId: r.id }} hours={r.hours} overrides={r.overrides}
+        values={{ name: r.name, address: r.address, phone: r.phone, walk_minutes: r.walkMinutes }} />}
     </div>
   )
 }
