@@ -20,7 +20,8 @@ import type {
   StaffUser,
 } from '../types.ts'
 
-export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest'
+export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest' | 'distance'
+export type RestaurantSort = 'latest' | 'name' | 'distance' | 'rating'
 export type CompareSort = 'price_asc' | 'rating_desc' | 'distance_asc'
 
 export interface Page<T> {
@@ -54,7 +55,7 @@ export interface RestaurantQuery {
   maxWalk?: number
   cafeteria?: boolean
   soloFriendly?: boolean
-  sort?: 'latest' | 'name'
+  sort?: RestaurantSort
 }
 
 export interface RestaurantResult {

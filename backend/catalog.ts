@@ -483,7 +483,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const maxWalk = limit(params, 'max_walk_minutes')
       const cafeteria = flag(params, 'cafeteria')
       const soloFriendly = flag(params, 'solo_friendly')
-      if (search.length > 100 || !['latest', 'name_asc'].includes(sort)) {
+      if (search.length > 100 || !['latest', 'name_asc', 'distance_asc', 'rating_desc'].includes(sort)) {
         throw new ApiError(400, 'INVALID_INPUT', '검색 또는 정렬 조건이 올바르지 않아요.')
       }
       const data = await snapshot()
@@ -498,12 +498,18 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         && (maxWalk === null || (row.walkMinutes !== null && row.walkMinutes <= maxWalk))
         && (!search || row.name.toLocaleLowerCase('ko').includes(search)),
       )
-      rows.sort((a, b) => sort === 'name_asc' ? a.name.localeCompare(b.name, 'ko') || a.id - b.id : b.id - a.id)
+      const allRatings = sort === 'rating_desc' ? await reviews?.restaurantRatings(rows.map((row) => row.id)) : undefined
+      rows.sort((a, b) => {
+        if (sort === 'name_asc') return a.name.localeCompare(b.name, 'ko') || a.id - b.id
+        if (sort === 'distance_asc') return (a.walkMinutes ?? Infinity) - (b.walkMinutes ?? Infinity) || a.id - b.id
+        if (allRatings) return (allRatings.get(b.id)?.rating ?? -1) - (allRatings.get(a.id)?.rating ?? -1) || a.id - b.id
+        return b.id - a.id
+      })
       const shown = rows.slice(offset, offset + page_size)
       const imageIds = new Map(shown.map((row) => [row.id, data.menus.find((menu) => menu.restaurant_id === row.id && menu.photo_media_id)?.photo_media_id]))
       const [signed, ratings] = await Promise.all([
         db.signedImages([...new Set([...imageIds.values()].filter((id) => id != null))]).catch(() => new Map<string, string>()),
-        reviews?.restaurantRatings(shown.map((row) => row.id)),
+        allRatings ?? reviews?.restaurantRatings(shown.map((row) => row.id)),
       ])
       return {
         data: shown.map((row) => restaurantCard(data, row, signed.get(imageIds.get(row.id) ?? ''), ratings?.get(row.id))),

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, isLive, type MenuSort } from '../api'
+import { api, isLive, type MenuSort, type RestaurantSort } from '../api'
 import { hasLiveReviews } from '../api/reviews'
 import { useAsync } from '../lib/useAsync'
 import type { MenuListItem } from '../types'
@@ -37,10 +37,12 @@ export default function Home() {
   const maxWalk = isLive && rawWalk && /^\d+$/.test(rawWalk) && Number(rawWalk) <= 2147483647 ? Number(rawWalk) : undefined
   const q = params.get('q')?.trim().slice(0, 100) ?? ''
   const requestedSort = params.get('sort')
-  const menuSorts: MenuSort[] = isLive ? ['latest', 'price'] : ['rating', 'price', 'reviews']
+  const menuSorts: MenuSort[] = isLive ? ['latest', 'price', 'distance'] : ['rating', 'price', 'reviews']
   if (hasLiveReviews) menuSorts.push('rating', 'reviews')
   const menuSort = menuSorts.includes(requestedSort as MenuSort) ? requestedSort as MenuSort : menuSorts[0]
-  const restaurantSort = requestedSort === 'name' ? 'name' : 'latest'
+  const restaurantSorts: RestaurantSort[] = ['latest', 'name', 'distance']
+  if (hasLiveReviews) restaurantSorts.push('rating')
+  const restaurantSort = restaurantSorts.includes(requestedSort as RestaurantSort) ? requestedSort as RestaurantSort : restaurantSorts[0]
   const catalog = useRef<HTMLElement>(null)
 
   function updateQuery(values: Record<string, string | number | undefined>) {
@@ -221,10 +223,13 @@ export default function Home() {
               value={restaurantMode ? restaurantSort : menuSort} onChange={(e) => updateQuery({ sort: e.target.value })}>
               {restaurantMode ? <>
                 <option value="latest">최근 등록 순</option><option value="name">가게 이름 순</option>
+                <option value="distance">도보 가까운 순</option>
+                {hasLiveReviews && <option value="rating">평점 높은 순</option>}
               </> : <>
                 {isLive && <option value="latest">최근 등록 순</option>}
                 {(!isLive || hasLiveReviews) && <option value="rating">평점 높은 순</option>}
                 <option value="price">가격 낮은 순</option>
+                {isLive && <option value="distance">도보 가까운 순</option>}
                 {(!isLive || hasLiveReviews) && <option value="reviews">리뷰 많은 순</option>}
               </>}
             </select>

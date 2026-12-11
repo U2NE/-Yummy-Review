@@ -1,5 +1,5 @@
 import type { FoodCategory, LocationCategory, MenuDetail, MenuListItem, MenuType } from '../types'
-import type { HanipApi, MenuQuery, MenuSort, Page, RestaurantQuery, RestaurantResult } from './types'
+import type { HanipApi, MenuQuery, MenuSort, Page, RestaurantQuery, RestaurantResult, RestaurantSort } from './types'
 import { request } from './request'
 import { hasLiveReviews, reviewsApi } from './reviews'
 
@@ -10,14 +10,19 @@ interface Categories {
   tags: MenuType[]
 }
 
-const order: Record<MenuSort, string> = { latest: 'latest', price: 'price_asc', rating: 'rating_desc', reviews: 'reviews_desc' }
+const menuOrder: Record<MenuSort, string> = {
+  latest: 'latest', price: 'price_asc', rating: 'rating_desc', reviews: 'reviews_desc', distance: 'distance_asc',
+}
+const restaurantOrder: Record<RestaurantSort, string> = {
+  latest: 'latest', name: 'name_asc', distance: 'distance_asc', rating: 'rating_desc',
+}
 const unsupported = async (): Promise<never> => { throw new Error('현재 사용할 수 없는 기능이에요.') }
 const cover = <T extends MenuListItem>(item: T): T =>
   item.menu.image ? item : { ...item, menu: { ...item.menu, image: '/favicon.svg' } }
 
 function menuParams({ q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout,
   maxSpiciness, portion, soloOrder, cafeteria, sort = 'latest' }: MenuQuery) {
-  const query = new URLSearchParams({ sort: order[sort] })
+  const query = new URLSearchParams({ sort: menuOrder[sort] })
   if (q) query.set('q', q)
   if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
   if (tagId !== undefined) query.set('tag_id', String(tagId))
@@ -35,7 +40,7 @@ function menuParams({ q, categoryId, tagId, locationId, openNow, maxPrice, maxWa
 }
 
 function restaurantParams({ q, categoryId, tagId, locationId, openNow, maxWalk, cafeteria, soloFriendly, sort = 'latest' }: RestaurantQuery) {
-  const query = new URLSearchParams({ sort: sort === 'name' ? 'name_asc' : 'latest' })
+  const query = new URLSearchParams({ sort: restaurantOrder[sort] })
   if (q) query.set('q', q)
   if (categoryId !== undefined) query.set('food_category_id', String(categoryId))
   if (tagId !== undefined) query.set('tag_id', String(tagId))
