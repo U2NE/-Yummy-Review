@@ -4,6 +4,7 @@ import { hasLiveManagement } from '../api/management'
 import { hasLiveReviewMedia } from '../api/reviews'
 import { moderationActions, moderationApi, reportReasons, type Action, type ReportPriority, type ReportStatus } from '../api/moderation'
 import { ReviewItem } from '../components/ReviewItem'
+import { ReviewRevisionList } from '../components/ReviewRevisionList'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
 import { useAccount } from '../lib/account'
@@ -203,6 +204,7 @@ function ReportContext({ id }: { id: number }) {
   const processed = reports.filter((report) => report.outcome)
   return <section>
     <p><Link to={`/restaurants/${restaurantId}`}>{restaurantName}</Link>{menuName && ` · ${menuName}`}</p>
+    <ReportedReviewHistory id={id} />
     <h3>같은 대상의 전후 공개 리뷰</h3>
     {!nearby.length && <p>전후 공개 리뷰가 없어요.</p>}
     {nearby.map((review) => <ReviewItem key={review.id} review={review} />)}
@@ -225,5 +227,16 @@ function ReportContext({ id }: { id: number }) {
       {event.action === 'temp_hide' ? '자동 임시 숨김' : event.action === 'restore' ? '공개 복원' : actions.get(event.action)} · {dotDateTime(event.created_at)}
       {event.actor_name && ` · ${event.actor_name}`}<br />{event.reason}
     </p>)}
+  </section>
+}
+
+function ReportedReviewHistory({ id }: { id: number }) {
+  const [page, setPage] = useState(1)
+  const result = useAsync(() => moderationApi.revisions(id, page), [id, page])
+  return <section>
+    <h3>신고된 리뷰의 수정 이력</h3>
+    {result.error ? <ErrorBox error={result.error} /> : !result.data ? <Loading /> :
+      <ReviewRevisionList items={result.data.data} page={page} pageSize={result.data.meta.page_size}
+        total={result.data.meta.total} onPage={setPage} />}
   </section>
 }

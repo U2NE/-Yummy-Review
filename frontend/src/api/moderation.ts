@@ -1,4 +1,4 @@
-import { accountRequest, fromRow, hasLiveReviews, type ReviewRow } from './reviews'
+import { accountRequest, fromRow, hasLiveReviews, type ReviewRevision, type ReviewRow } from './reviews'
 
 export const hasLiveModeration = hasLiveReviews && import.meta.env.VITE_HANIP_MODERATION_ENABLED === 'true'
 
@@ -99,4 +99,7 @@ export const moderationApi = {
     const { data } = await accountRequest<{ data: ReportDetail }>(`/admin/reports/${id}`)
     return { ...data, nearby: data.nearby_reviews.map(fromRow), previous: data.author_reviews.map(fromRow) }
   },
+  revisions: (id: number, page: number) => accountRequest<{ data: ReviewRevision[]; meta: { total: number; page_size: number } }>(
+    `/admin/reports/${id}/revisions?page=${page}&page_size=5`,
+  ),
 }

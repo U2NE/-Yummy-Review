@@ -471,6 +471,9 @@ const server = createServer(async (request, response) => {
         if (method === 'GET' && child && !extra) {
           return send(response, 200, { data: await moderation.detail(readId(child), token) })
         }
+        if (method === 'GET' && child && extra === 'revisions' && reviews) {
+          return send(response, 200, await reviews.revisions(readId(child), url.searchParams, token, true))
+        }
         if (method === 'POST' && child && extra === 'decision') {
           return send(response, 200, { data: await moderation.decide(readId(child), await readJson(request), token) })
         }
