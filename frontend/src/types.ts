@@ -76,6 +76,7 @@ export interface Restaurant {
   todayHours?: TodayHours
   hoursVerifiedAt?: IsoDateTime | null
   images: string[]
+  additionalInstagramPosts?: string[]
   catalogSourceUrl?: string
   photoSourceUrl?: string
   photoCaption?: string
@@ -92,6 +93,8 @@ export type SaleStatus = 'on_sale' | 'discontinued' | 'seasonal' | 'unreleased'
 
 /** menus */
 export interface Menu {
+  additionalPhotos?: string[]
+  additionalInstagramPosts?: string[]
   id: Id
   restaurantId: Id
   menuTypeId: Id | null

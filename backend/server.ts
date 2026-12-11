@@ -88,14 +88,25 @@ const server = createServer(async (request, response) => {
     const method = request.method
     const overrideRoute = Boolean(hours && resource === 'manage' && id === 'restaurants' && child && extra === 'overrides' && date)
     const revisionsRoute = Boolean(reviews && method === 'GET' && resource === 'me' && id === 'reviews' && child && extra === 'revisions')
+    const mergeRoute = Boolean(management && method === 'POST' && resource === 'admin'
+      && (id === 'menus' || id === 'restaurants') && child && extra === 'merge')
     if (api !== 'api' || version !== 'v1' || overflow !== undefined || (date !== undefined && !overrideRoute)
       || (extra !== undefined && !(management && (resource === 'owner' || resource === 'manage'
         || (resource === 'admin' && id === 'categories'))) && !(moderation && resource === 'admin')
         && !(restaurantRequests && resource === 'admin' && id === 'restaurant-requests')
         && !(ownerRequests && resource === 'admin' && id === 'owner-requests')
         && !(categorySuggestions && resource === 'admin' && id === 'category-suggestions')
-        && !(menuContributions && resource === 'admin' && id === 'menu-contributions') && !revisionsRoute)) {
+        && !(menuContributions && resource === 'admin' && id === 'menu-contributions') && !revisionsRoute && !mergeRoute)) {
       throw new ApiError(404, 'NOT_FOUND', '요청하신 경로를 찾을 수 없어요.')
+    }
+    if (management && method === 'GET' && id && !extra && (resource === 'menus' || resource === 'restaurants')
+      && (!child || child === 'reviews' || (resource === 'restaurants' && (child === 'menus' || child === 'archived-menus')))) {
+      const target = await db.rpc<string | null>('hanip_catalog_redirect', {
+        p_type: resource === 'menus' ? 'menu' : 'restaurant', p_source: readId(id),
+      })
+      if (target) return void response.writeHead(308, {
+        location: `/api/v1/${resource}/${readId(target)}${child ? `/${child}` : ''}${url.search}`, 'cache-control': 'no-store',
+      }).end()
     }
     if (restaurantRequests) {
       if (resource === 'restaurant-requests' && method === 'POST' && !id) {
@@ -256,6 +267,20 @@ const server = createServer(async (request, response) => {
       const data = await db.rpc('hanip_merge_preview', {
         p_type: type, p_source: readId(String(source_id ?? '')), p_target: readId(String(target_id ?? '')),
       }, token)
+      return send(response, 200, { data })
+    }
+    if (mergeRoute && child) {
+      const token = accessToken(request)
+      const { target_id, reason, preview } = await readJson(request)
+      if (typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500
+        || typeof preview !== 'object' || !preview || Array.isArray(preview)) {
+        throw new ApiError(422, 'INVALID_INPUT', '최신 미리보기와 병합 사유를 확인해 주세요.')
+      }
+      const data = await db.rpc('hanip_merge_catalog', {
+        p_type: id === 'menus' ? 'menu' : 'restaurant', p_source: readId(child),
+        p_target: readId(String(target_id ?? '')), p_reason: reason.trim(), p_preview: preview,
+      }, token)
+      catalog.invalidate()
       return send(response, 200, { data })
     }
     if (management && resource === 'owner' && id === 'restaurants' && method === 'GET') {

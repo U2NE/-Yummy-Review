@@ -414,6 +414,25 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         ?? (await db.table<MenuRow>('hanip_archived_menus', { id: `eq.${id}`, select: menuFields, limit: '1' }))[0]
       if (!row) throw missing()
       const [card] = await cards(data, [row], await reviews?.ratings([row.id]))
+      if (management) {
+        const assets = await db.rpc<Array<{ legacy_photo: string | null; catalog_photo: string | null; instagram_code: string | null }>>(
+          'hanip_merged_menu_photos', { p_menu_id: id },
+        )
+        if (assets.length) {
+          const [legacy, catalog] = await Promise.all([
+            db.signedImages(assets.flatMap(({ legacy_photo }) => legacy_photo ? [legacy_photo] : [])).catch(() => new Map<string, string>()),
+            db.signReviewPhotos(assets.flatMap(({ catalog_photo }) => catalog_photo ? [catalog_photo] : [])).catch(() => new Map<string, string>()),
+          ])
+          const photos = [...new Set([...catalog.values(), ...legacy.values()])]
+          const posts = [...new Set(assets.flatMap(({ instagram_code }) => instagram_code ? [instagram_code] : []))]
+          if (!card.menu.image && !card.menu.instagramPostCode) {
+            if (photos.length) card.menu.image = photos.shift()!
+            else card.menu.instagramPostCode = posts.shift()
+          }
+          card.menu.additionalPhotos = photos.filter((photo) => photo !== card.menu.image)
+          card.menu.additionalInstagramPosts = posts.filter((post) => post !== card.menu.instagramPostCode)
+        }
+      }
       return card
     },
     async restaurant(id: number) {
@@ -421,7 +440,18 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const restaurant = data.restaurantById.get(id)
       if (!restaurant) throw missing()
       const ratings = await reviews?.restaurantRatings([id])
-      return restaurantCard(data, restaurant, undefined, ratings?.get(id))
+      const card = restaurantCard(data, restaurant, undefined, ratings?.get(id))
+      if (management) {
+        const merged = await db.rpc<Array<{ photo_url: string | null; instagram_code: string | null }>>(
+          'hanip_merged_restaurant_photos', { p_restaurant_id: id },
+        )
+        if (merged.length) {
+          card.restaurant.images = [...new Set([...restaurant.images, ...merged.flatMap(({ photo_url }) => photo_url ? [photo_url] : [])])]
+          card.restaurant.additionalInstagramPosts = [...new Set(merged.flatMap(({ instagram_code }) =>
+            instagram_code && instagram_code !== restaurant.instagramPostCode ? [instagram_code] : []))]
+        }
+      }
+      return card
     },
     async listRestaurants(params: URLSearchParams) {
       const { page, page_size, offset } = readPage(params)

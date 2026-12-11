@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { hasLiveReviewMedia, hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
@@ -15,6 +15,7 @@ const intensityNames = ['없음', '약함', '보통', '강함']
 
 export default function MenuPage() {
   const id = Number(useParams().id)
+  const { search } = useLocation()
   const { signedIn, member } = useAccount()
   const [correction, setCorrection] = useState(false)
   const detail = useAsync(() => api.getMenu(id), [id])
@@ -31,6 +32,7 @@ export default function MenuPage() {
   if (detail.error) return <ErrorBox error={detail.error} />
   if (!detail.data) return <Loading />
   const { menu: m, restaurant: r, rating, categoryName, aspectAverages, menuType } = detail.data
+  if (m.id !== id) return <Navigate to={`/menus/${m.id}${search}`} replace />
   const archived = r.status === 'closed_permanently' || m.saleStatus === 'discontinued'
   const outOfSeason = m.saleStatus === 'seasonal' && m.inSeason === false
   const soldOut = !archived && !outOfSeason && m.soldOutDates.includes(todayKst())
@@ -107,6 +109,13 @@ export default function MenuPage() {
         </div>
       </div>
 
+      {Boolean(m.additionalPhotos?.length || m.additionalInstagramPosts?.length) && <section className="panel">
+        <h2>메뉴 사진 더 보기</h2>
+        <div className="review-thumbs">
+          {m.additionalPhotos?.map((src) => <CatalogPhoto src={src} alt={`${m.name} 사진`} key={src} />)}
+        </div>
+        {m.additionalInstagramPosts?.map((code) => <InstagramPhoto postCode={code} title={m.name} key={code} />)}
+      </section>}
       <div className="two-col">
         <section>
           <div className="tabbar">

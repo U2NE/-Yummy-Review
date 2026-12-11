@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst } from '../lib/format'
@@ -54,6 +54,7 @@ function hoursTable(r: Restaurant, season: RestaurantHours['season']) {
 
 export default function RestaurantPage() {
   const id = Number(useParams().id)
+  const { search } = useLocation()
   const [params] = useSearchParams()
   const [tab, setTab] = useState<'menus' | 'archive' | 'reviews' | 'hours'>(() => {
     const initial = params.get('tab')
@@ -70,6 +71,7 @@ export default function RestaurantPage() {
   if (info.error) return <ErrorBox error={info.error} />
   if (!info.data) return <Loading />
   const { restaurant: r, rating, locationName, categoryNames, reviewItems } = info.data
+  if (r.id !== id) return <Navigate to={`/restaurants/${r.id}${search}`} replace />
   const today = todayInfo(r)
   const todayStr = todayKst()
 
@@ -84,6 +86,7 @@ export default function RestaurantPage() {
       {r.photoCaption && r.photoSourceUrl && (
         <a className="inline-link" href={r.photoSourceUrl} target="_blank" rel="noreferrer">{r.photoCaption}</a>
       )}
+      {r.additionalInstagramPosts?.map((code) => <InstagramPhoto postCode={code} title={r.name} key={code} />)}
       <div className="restaurant-intro">
         <div>
           <div className="tagrow">

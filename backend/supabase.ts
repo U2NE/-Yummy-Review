@@ -67,6 +67,8 @@ const reviewErrors: Record<string, [number, string]> = {
   APPEAL_ACTION_CHANGED: [409, '이후에 다른 조치가 이루어졌어요. 최신 처리 내역을 확인해 주세요.'],
   ACCOUNT_SUSPENDED: [403, '운영팀의 결정으로 작성 권한이 정지됐어요.'],
   ACCOUNT_WITHDRAWN: [409, '이미 탈퇴한 계정이에요.'],
+  CATALOG_ALREADY_MERGED: [409, '이미 병합된 항목이에요. 연결된 메뉴나 가게를 확인해 주세요.'],
+  CATALOG_MERGE_BLOCKED: [409, '병합할 수 없는 항목이 있어요. 미리보기를 다시 확인해 주세요.'],
   SCHOOL_DOMAIN_NOT_ALLOWED: [422, '단국대학교에서 발급한 이메일 주소를 입력해 주세요.'],
   SCHOOL_CODE_RATE_LIMIT: [429, '인증을 여러 번 요청했어요. 잠시 뒤에 다시 시도해 주세요.'],
   ACCOUNT_ACTION_SELF: [403, '자신의 계정 정지를 요청하거나 승인할 수 없어요.'],
