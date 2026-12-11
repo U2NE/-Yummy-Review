@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, isLive, type MenuSort } from '../api'
 import { hasLiveReviews } from '../api/reviews'
 import { useAsync } from '../lib/useAsync'
+import type { MenuListItem } from '../types'
 import { MenuCard, RestaurantCard } from '../components/ui'
 import bowl from '../assets/images/bowl.jpg'
 import noodles from '../assets/images/noodles.jpg'
@@ -28,8 +29,8 @@ export default function Home() {
   const maxSpiciness = isLive && rawSpiciness != null && /^[0-3]$/.test(rawSpiciness) ? Number(rawSpiciness) : undefined
   const rawPortion = params.get('portion')
   const portion = rawPortion === 'small' || rawPortion === 'regular' ? rawPortion : undefined
-  const requestedPage = searchId(params.get('page')) ?? 1
   const pageSize = 24
+  const requestedPage = isLive ? Math.min(searchId(params.get('page')) ?? 1, Math.floor(Number.MAX_SAFE_INTEGER / pageSize)) : 1
   const rawPrice = params.get('max_price')
   const maxPrice = isLive && rawPrice && /^\d+$/.test(rawPrice) && Number(rawPrice) <= 2147483647 ? Number(rawPrice) : undefined
   const rawWalk = params.get('max_walk')
@@ -57,25 +58,35 @@ export default function Home() {
   const categories = useAsync(() => api.listFoodCategories(), [])
   const types = useAsync(api.listMenuTypes, [])
   const tags = useAsync(api.listTags, [])
-  const menus = useAsync(() => restaurantMode ? Promise.resolve([]) : api.listMenus({ q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk,
-    menuTypeId: isLive ? menuTypeId : undefined, excludeSoldout, cafeteria, soloOrder: solo, maxSpiciness, portion, sort: menuSort }),
-    [restaurantMode, q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, cafeteria, solo, maxSpiciness, portion, menuSort])
-  const restaurants = useAsync(() => restaurantMode ? api.listRestaurants({ q, categoryId, tagId, locationId, openNow, maxWalk,
-    cafeteria, soloFriendly: solo, sort: restaurantSort }) : Promise.resolve([]),
-    [restaurantMode, q, categoryId, tagId, locationId, openNow, maxWalk, cafeteria, solo, restaurantSort])
+  const menus = useAsync(() => restaurantMode ? Promise.resolve(null) : api.listMenuPage({
+    q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId: isLive ? menuTypeId : undefined,
+    excludeSoldout, cafeteria, soloOrder: solo, maxSpiciness, portion, sort: menuSort,
+  }, requestedPage, isLive ? pageSize : Number.MAX_SAFE_INTEGER),
+  [restaurantMode, q, categoryId, tagId, locationId, openNow, maxPrice, maxWalk, menuTypeId, excludeSoldout, cafeteria, solo, maxSpiciness, portion, menuSort, requestedPage])
+  const restaurants = useAsync(() => restaurantMode ? api.listRestaurantPage({ q, categoryId, tagId, locationId, openNow, maxWalk,
+    cafeteria, soloFriendly: solo, sort: restaurantSort }, requestedPage, pageSize) : Promise.resolve(null),
+  [restaurantMode, q, categoryId, tagId, locationId, openNow, maxWalk, cafeteria, solo, restaurantSort, requestedPage])
   const visible = restaurantMode ? restaurants : menus
-  const pageCount = Math.max(1, Math.ceil((visible.data?.length ?? 0) / pageSize))
-  const page = isLive ? Math.min(requestedPage, pageCount) : 1
-  const offset = (page - 1) * pageSize
+  const pageCount = Math.max(1, Math.ceil((visible.data?.meta.total ?? 0) / pageSize))
+  const page = visible.data?.meta.page ?? requestedPage
   const resettable = Boolean(q || locationId || categoryId || tagId || openNow || maxPrice !== undefined || maxWalk !== undefined
     || excludeSoldout || menuTypeId !== undefined || cafeteria || solo || maxSpiciness !== undefined || portion)
   function showPage(next: number) {
     updateQuery({ page: next > 1 ? next : undefined })
     catalog.current?.scrollIntoView({ behavior: 'smooth' })
   }
-  const featured = useAsync(async () => isLive
-    ? (await api.listMenus({ sort: 'latest' })).filter(({ menu }) => menu.image !== '/favicon.svg').slice(0, 3)
-    : [], [])
+  const featured = useAsync(async () => {
+    const photos: MenuListItem[] = []
+    if (!isLive) return photos
+    for (let current = 1; ; current++) {
+      const result = await api.listMenuPage({ sort: 'latest' }, current, 100)
+      for (const item of result.data) {
+        if (item.menu.image !== '/favicon.svg') photos.push(item)
+        if (photos.length === 3) return photos
+      }
+      if (current * result.meta.page_size >= result.meta.total) return photos
+    }
+  }, [])
 
   return (
     <>
@@ -278,10 +289,10 @@ export default function Home() {
             {visible.error && <div className="empty" role="alert">{visible.error.message}{' '}
               <button className="text-btn" onClick={visible.reload}>다시 시도</button>
             </div>}
-            {visible.data?.length === 0 && <div className="empty">검색 결과가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
+            {visible.data?.data.length === 0 && <div className="empty">검색 결과가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
             {restaurantMode
-              ? restaurants.data?.slice(offset, offset + pageSize).map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
-              : (isLive ? menus.data?.slice(offset, offset + pageSize) : menus.data)?.map((item) => <MenuCard key={item.menu.id} item={item} />)}
+              ? restaurants.data?.data.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
+              : menus.data?.data.map((item) => <MenuCard key={item.menu.id} item={item} />)}
           </div>
           {isLive && pageCount > 1 && <nav className="form-actions" aria-label="검색 결과 페이지">
             <button className="btn outline" disabled={page <= 1} onClick={() => showPage(page - 1)}>이전</button>

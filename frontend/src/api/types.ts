@@ -23,6 +23,11 @@ import type {
 export type MenuSort = 'rating' | 'price' | 'reviews' | 'latest'
 export type CompareSort = 'price_asc' | 'rating_desc' | 'distance_asc'
 
+export interface Page<T> {
+  data: T[]
+  meta: { page: number; page_size: number; total: number }
+}
+
 export interface MenuQuery {
   q?: string
   categoryId?: Id
@@ -125,6 +130,8 @@ export interface HanipApi {
   // 일반 사용자 조회 (S-03~S-08)
   listMenus(query: MenuQuery): Promise<MenuListItem[]>
   listRestaurants(query: RestaurantQuery): Promise<RestaurantResult[]>
+  listMenuPage(query: MenuQuery, page: number, pageSize: number): Promise<Page<MenuListItem>>
+  listRestaurantPage(query: RestaurantQuery, page: number, pageSize: number): Promise<Page<RestaurantResult>>
   getMenu(id: Id): Promise<MenuDetail>
   listMenuReviews(menuId: Id): Promise<MenuReview[]>
   getRestaurant(id: Id): Promise<RestaurantResult>

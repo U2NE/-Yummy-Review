@@ -5,6 +5,12 @@ import * as db from './data'
 
 const delay = <T>(value: T, ms = 120) => new Promise<T>((r) => setTimeout(() => r(structuredClone(value)), ms))
 
+function paginate<T>(items: T[], requestedPage: number, pageSize: number) {
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(items.length / pageSize)))
+  const offset = (page - 1) * pageSize
+  return { data: items.slice(offset, offset + pageSize), meta: { page, page_size: pageSize, total: items.length } }
+}
+
 const notFound = (what: string, id: Id) => new Error(`${what} ${id}을(를) 찾을 수 없습니다.`)
 
 const restaurantOf = (m: Menu): Restaurant => {
@@ -74,6 +80,12 @@ const checkPassword = (id: Id, password: string) => {
 }
 
 export const mockApi: HanipApi = {
+  async listMenuPage(query, page, pageSize) {
+    return paginate(await mockApi.listMenus(query), page, pageSize)
+  },
+  async listRestaurantPage(query, page, pageSize) {
+    return paginate(await mockApi.listRestaurants(query), page, pageSize)
+  },
   getSession: () => delay(sessionUser(), 0),
   async login(loginId, password) {
     const acc = db.staffAccounts.find((a) => a.user.loginId === loginId.trim() && a.password === password)
