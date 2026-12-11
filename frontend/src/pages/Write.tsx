@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, isLive } from '../api'
 import { hasLiveReviewMedia, hasLiveReviews, reviewsApi, type ReviewDraft } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
-import { Breadcrumbs, PageHeading } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { ReviewPhotoInput } from '../components/ReviewPhotoInput'
 import type { MenuDetail, MenuReview, ReviewPhoto } from '../types'
@@ -27,7 +27,11 @@ export default function Write() {
 
 /** 헤더의 '리뷰 쓰기'로 들어오면 메뉴부터 고른다. */
 function PickMenu() {
-  const menus = useAsync(() => api.listMenus({ sort: 'reviews' }), [])
+  const [{ query, page }, setSearch] = useState({ query: '', page: 1 })
+  const pageSize = isLive ? 24 : Number.MAX_SAFE_INTEGER
+  const menus = useAsync(() => api.listMenuPage({ q: query, sort: 'reviews' }, page, pageSize), [query, page])
+  const totalPages = Math.ceil((menus.data?.meta.total ?? 0) / pageSize)
+  const currentPage = menus.data?.meta.page ?? page
   return (
     <div className="wrap page">
       <Breadcrumbs items={[{ label: '리뷰 작성' }]} />
@@ -35,9 +39,23 @@ function PickMenu() {
       {hasLiveReviews && <Link className="inline-link" to="/me/drafts">임시 저장한 리뷰 →</Link>}
       {hasLiveReviewMedia && <Link className="inline-link" to="/write/add-menu">목록에 없는 메뉴 추가 →</Link>}
       <div className="panel">
-        {menus.data?.map(({ menu: m, restaurant: r }) => (
+        {isLive && <form className="search" role="search" onSubmit={(event) => {
+          event.preventDefault()
+          const input = new FormData(event.currentTarget).get('query')
+          setSearch({ query: typeof input === 'string' ? input.trim() : '', page: 1 })
+        }}>
+          <input type="search" name="query" aria-label="리뷰를 남길 메뉴 또는 가게 검색" maxLength={100}
+            placeholder="메뉴 또는 가게 이름" />
+          <button className="btn" type="submit">검색</button>
+        </form>}
+        {menus.error ? <div className="notice coral" role="alert">{menus.error.message}{' '}
+          <button className="text-btn" type="button" onClick={menus.reload}>다시 시도</button>
+        </div> : !menus.data ? <p role="status">불러오는 중…</p> : (
+          menus.data.data.length === 0 && <p>검색 결과가 없어요.</p>
+        )}
+        {menus.data?.data.map(({ menu: m, restaurant: r }) => (
           <div className="menu-row" key={m.id}>
-            <img src={m.image} alt={m.name} />
+            <CatalogPhoto src={m.image} alt={m.name} />
             <div className="row-info">
               <h3>{m.name}</h3>
               <p>{r.name}</p>
@@ -48,6 +66,13 @@ function PickMenu() {
             </Link>
           </div>
         ))}
+        {totalPages > 1 && <nav className="form-actions" aria-label="리뷰 메뉴 검색 결과 페이지">
+          <button className="btn outline" type="button" disabled={currentPage <= 1}
+            onClick={() => setSearch({ query, page: currentPage - 1 })}>이전</button>
+          <span>{currentPage} / {totalPages}페이지</span>
+          <button className="btn outline" type="button" disabled={currentPage >= totalPages}
+            onClick={() => setSearch({ query, page: currentPage + 1 })}>다음</button>
+        </nav>}
       </div>
     </div>
   )
@@ -210,7 +235,7 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
         >
           <fieldset className="review-inputs" disabled={busy}>
           <div className="form-head">
-            <img src={m.image} alt={m.name} />
+            <CatalogPhoto src={m.image} alt={m.name} />
             <div>
               <small>{r.name} · 메뉴 리뷰</small>
               <h2>{m.name}</h2>
