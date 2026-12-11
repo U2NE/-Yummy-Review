@@ -13,6 +13,8 @@ export const moderationActions = [
 
 export type Reason = typeof reportReasons[number][0]
 export type Action = typeof moderationActions[number][0]
+export type ReportStatus = 'active' | 'pending' | 'reviewing' | 'resolved'
+export type ReportPriority = 'all' | 'high' | 'normal'
 
 interface Report {
   id: string
@@ -22,9 +24,12 @@ interface Report {
 
 interface QueueRow {
   review: ReviewRow
-  reports: Array<Report & { detail: string | null }>
+  reports: Array<Report & { detail: string | null; outcome: Action | null }>
+  anchor_id: string
+  state: Exclude<ReportStatus, 'active'>
+  restore_action_id: string | null
   id?: string
-  reply_body?: string
+  reply_body?: string | null
 }
 
 interface ReportDetail {
@@ -74,13 +79,21 @@ export const moderationApi = {
       review_id: string; outcome: Action | null; outcome_reason: string | null
     }> }>(`/me/reports?page=${page}&target=${target}`)).data
   },
-  async queue(page: number, target: 'review' | 'reply') {
-    const { data } = await accountRequest<{ data: QueueRow[] }>(`/admin/${target === 'reply' ? 'reply-reports' : 'reports'}?page=${page}`)
-    return data.map((row) => ({ review: fromRow(row.review), reports: row.reports,
-      reply: row.id && row.reply_body ? { id: row.id, body: row.reply_body } : undefined }))
+  async queue(page: number, target: 'review' | 'reply', status: ReportStatus, priority: ReportPriority) {
+    const query = new URLSearchParams({ page: String(page), status, priority })
+    const { data, meta } = await accountRequest<{ data: QueueRow[]; meta: { total: number; page_size: number } }>(
+      `/admin/${target === 'reply' ? 'reply-reports' : 'reports'}?${query}`,
+    )
+    return { rows: data.map((row) => ({ ...row, review: fromRow(row.review),
+      reply: row.id ? { id: row.id, body: row.reply_body } : undefined })), meta }
   },
-  async decide(id: string, action: Action, reason: string, reply: boolean) {
-    await accountRequest(`/admin/${reply ? 'reply-reports' : 'reports'}/${id}/decision`, 'POST', { action, reason })
+  start(id: string, reply: boolean) {
+    return accountRequest(`/admin/${reply ? 'reply-reports' : 'reports'}/${id}/start`, 'POST')
+  },
+  resolve(id: string, decision: Action | 'restore', reason: string, reply: boolean, anchor: string, actionId?: string | null) {
+    return accountRequest(`/admin/${reply ? 'reply-reports' : 'reports'}/${id}/resolve`, 'POST', {
+      decision, reason, anchor_id: anchor, expected_action_id: actionId ?? undefined,
+    })
   },
   async detail(id: number) {
     const { data } = await accountRequest<{ data: ReportDetail }>(`/admin/reports/${id}`)

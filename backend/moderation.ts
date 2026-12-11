@@ -20,10 +20,40 @@ export function createModeration(db: Supabase) {
       if (!validDate(date)) throw new ApiError(422, 'INVALID_INPUT', '신고 통계를 조회할 월을 확인해 주세요.')
       return db.rpc('hanip_report_month_summary', { p_month: date }, token)
     },
-    queue: (params: URLSearchParams, token: string | undefined) => list('hanip_report_queue', params, token),
+    async queue(type: 'review' | 'reply', params: URLSearchParams, token: string | undefined) {
+      const { page, page_size, offset } = readPage(params)
+      const status = params.get('status') ?? 'active'
+      const priority = params.get('priority') ?? 'all'
+      if (offset > 2_147_483_647 || !['active', 'pending', 'reviewing', 'resolved'].includes(status)
+        || !['all', 'high', 'normal'].includes(priority)) {
+        throw new ApiError(422, 'INVALID_INPUT', '신고 검색 조건을 확인해 주세요.')
+      }
+      const { items, total } = await db.rpc<{ items: object[]; total: number }>('hanip_filtered_report_queue', {
+        p_type: type, p_status: status, p_priority: priority, p_limit: page_size, p_offset: offset,
+      }, token)
+      return { data: items, meta: { page, page_size, total } }
+    },
     mine: (params: URLSearchParams, token: string | undefined) => list('hanip_my_report_outcomes', params, token),
-    replyQueue: (params: URLSearchParams, token: string | undefined) => list('hanip_reply_report_queue', params, token),
     myReplyReports: (params: URLSearchParams, token: string | undefined) => list('hanip_my_reply_reports', params, token),
+    start(type: 'review' | 'reply', id: number, token?: string) {
+      return db.rpc('hanip_begin_report_review', { p_type: type, p_id: id }, token)
+    },
+    resolve(type: 'review' | 'reply', id: number, input: Record<string, unknown>, token?: string) {
+      const { decision, reason, anchor_id: anchor, expected_action_id: expectedAction } = input
+      if (typeof decision !== 'string' || typeof reason !== 'string' || !reason.trim() || [...reason.trim()].length > 500) {
+        throw new ApiError(422, 'INVALID_INPUT', '처리 방식과 사유를 입력해 주세요.')
+      }
+      if (type === 'review' && decision === 'restore') {
+        return db.rpc('hanip_restore_moderated_review', {
+          p_id: id, p_action_id: readId(String(expectedAction ?? '')), p_reason: reason.trim(),
+        }, token)
+      }
+      const action = decision === 'delete' ? 'remove' : decision
+      if (!decisions.has(action)) throw new ApiError(422, 'INVALID_INPUT', '처리 방식을 확인해 주세요.')
+      return db.rpc('hanip_resolve_active_report', {
+        p_type: type, p_id: id, p_anchor: readId(String(anchor ?? '')), p_decision: action, p_reason: reason.trim(),
+      }, token)
+    },
     async ratingHolds(params: URLSearchParams, token: string | undefined) {
       const { page, page_size, offset } = readPage(params)
       if (offset > 2_147_483_647) throw new ApiError(400, 'INVALID_INPUT', '페이지 범위를 확인해 주세요.')

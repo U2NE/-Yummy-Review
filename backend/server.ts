@@ -448,7 +448,14 @@ const server = createServer(async (request, response) => {
       }
       if (resource === 'admin' && id === 'reply-reports') {
         const token = accessToken(request)
-        if (method === 'GET' && !child) return send(response, 200, await moderation.replyQueue(url.searchParams, token))
+        if (method === 'GET' && !child) return send(response, 200, await moderation.queue('reply', url.searchParams, token))
+        if (method === 'POST' && child && extra === 'start') {
+          await moderation.start('reply', readId(child), token)
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
+        if (method === 'POST' && child && extra === 'resolve') {
+          return send(response, 200, { data: await moderation.resolve('reply', readId(child), await readJson(request), token) })
+        }
         if (method === 'POST' && child && extra === 'decision') {
           await moderation.decide(readId(child), await readJson(request), token, true)
           return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
@@ -456,12 +463,23 @@ const server = createServer(async (request, response) => {
       }
       if (resource === 'admin' && id === 'reports') {
         const token = accessToken(request)
-        if (method === 'GET' && !child) return send(response, 200, await moderation.queue(url.searchParams, token))
+        if (method === 'GET' && !child) {
+          const target = url.searchParams.get('target_type') ?? 'review'
+          if (target !== 'review' && target !== 'reply') throw new ApiError(422, 'INVALID_INPUT', '신고 대상을 확인해 주세요.')
+          return send(response, 200, await moderation.queue(target, url.searchParams, token))
+        }
         if (method === 'GET' && child && !extra) {
           return send(response, 200, { data: await moderation.detail(readId(child), token) })
         }
         if (method === 'POST' && child && extra === 'decision') {
           return send(response, 200, { data: await moderation.decide(readId(child), await readJson(request), token) })
+        }
+        if (method === 'POST' && child && extra === 'start') {
+          await moderation.start('review', readId(child), token)
+          return void response.writeHead(204, { 'cache-control': 'no-store' }).end()
+        }
+        if (method === 'POST' && child && extra === 'resolve') {
+          return send(response, 200, { data: await moderation.resolve('review', readId(child), await readJson(request), token) })
         }
       }
     }

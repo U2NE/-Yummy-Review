@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hasLiveManagement } from '../api/management'
 import { hasLiveReviewMedia } from '../api/reviews'
-import { moderationActions, moderationApi, reportReasons, type Action } from '../api/moderation'
+import { moderationActions, moderationApi, reportReasons, type Action, type ReportPriority, type ReportStatus } from '../api/moderation'
 import { ReviewItem } from '../components/ReviewItem'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { Breadcrumbs } from '../components/ui'
@@ -66,7 +66,9 @@ export function LiveAdmin() {
 function ReportQueue() {
   const [target, setTarget] = useState<ReportTarget>('review')
   const [page, setPage] = useState(1)
-  const queue = useAsync(() => moderationApi.queue(page, target), [page, target])
+  const [status, setStatus] = useState<ReportStatus>('active')
+  const [priority, setPriority] = useState<ReportPriority>('all')
+  const queue = useAsync(() => moderationApi.queue(page, target, status, target === 'review' ? priority : 'all'), [page, target, status, priority])
   return (
     <div className="wrap page">
       <Breadcrumbs items={[{ label: '신고 검토' }]} />
@@ -92,19 +94,34 @@ function ReportQueue() {
       <Link className="inline-link" to="/admin/stats">월별 신고 통계 →</Link>
       {hasLiveReviewMedia && <Link className="inline-link" to="/admin/menu-contributions">메뉴 등록 검토 →</Link>}
       <ReportTabs target={target} onChange={(value) => { setTarget(value); setPage(1) }} />
+      <div className="form-actions">
+        <label className="field">처리 상태
+          <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); setPage(1) }}>
+            <option value="active">미처리 전체</option><option value="pending">접수됨</option>
+            <option value="reviewing">검토 중</option><option value="resolved">처리 완료</option>
+          </select>
+        </label>
+        {target === 'review' && <label className="field">우선 검토
+          <select value={priority} onChange={(event) => { setPriority(event.target.value as ReportPriority); setPage(1) }}>
+            <option value="all">전체</option><option value="high">임시 숨김</option><option value="normal">일반</option>
+          </select>
+        </label>}
+      </div>
       {queue.error ? <ErrorBox error={queue.error} /> : !queue.data ? <Loading /> : (
         <>
-          {!queue.data.length && <p>이 페이지에 미처리 신고가 없어요.</p>}
-          {queue.data.map((row) => <ReportedReview key={row.reply ? `reply-${row.reply.id}` : `review-${row.review.id}`}
+          {!queue.data.rows.length && <p>검색 조건에 맞는 신고가 없어요.</p>}
+          {queue.data.rows.map((row) => <ReportedReview key={`${target}-${row.anchor_id}-${row.state}`}
             row={row} onDone={queue.reload} />)}
-          <ReportPages page={page} setPage={setPage} last={queue.data.length < 20} />
+          <ReportPages page={page} setPage={setPage} last={page * queue.data.meta.page_size >= queue.data.meta.total} />
         </>
       )}
     </div>
   )
 }
 
-function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof moderationApi.queue>>[number]; onDone: () => void }) {
+type QueuedReview = Awaited<ReturnType<typeof moderationApi.queue>>['rows'][number]
+
+function ReportedReview({ row, onDone }: { row: QueuedReview; onDone: () => void }) {
   const [action, setAction] = useState<Action>('keep')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -113,14 +130,30 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
   const toast = useToast()
   const id = row.review.id
   const caseId = row.reply?.id ?? String(id)
+  const resolved = row.state === 'resolved'
+
+  async function start() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await moderationApi.start(caseId, Boolean(row.reply))
+      toast('검토를 시작했어요.')
+      onDone()
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function submit() {
     if (busy || !reason.trim()) return
     setBusy(true)
     setError('')
     try {
-      await moderationApi.decide(caseId, action, reason.trim(), Boolean(row.reply))
-      toast('신고를 처리했어요.')
+      await moderationApi.resolve(caseId, resolved ? 'restore' : action, reason.trim(), Boolean(row.reply), row.anchor_id, row.restore_action_id)
+      toast(resolved ? '리뷰 공개 상태를 복원했어요.' : '신고를 처리했어요.')
       onDone()
     } catch (error) {
       setError((error as Error).message)
@@ -133,27 +166,30 @@ function ReportedReview({ row, onDone }: { row: Awaited<ReturnType<typeof modera
     <article className="panel" style={{ marginTop: 16 }}>
       <h2>{row.reply ? '답글 신고' : '리뷰 신고'} {row.reports.length}건
         {!row.reply && row.review.moderationStatus === 'temp_hidden' && <span className="tag yellow">임시 숨김</span>}
+        <span className="tag gray">{resolved ? '처리 완료' : row.state === 'reviewing' ? '검토 중' : '접수됨'}</span>
       </h2>
       <ReviewItem review={row.review} canReviewRating={row.review.status === 'public'} />
-      {row.reply && <blockquote className="notice">{row.reply.body}</blockquote>}
-      {row.reports.map((report) => <p key={report.id}>{reasons.get(report.reason_code)} · {dotDateTime(report.created_at)}{report.detail && ` · ${report.detail}`}</p>)}
+      {row.reply?.body && <blockquote className="notice">{row.reply.body}</blockquote>}
+      {row.reports.map((report) => <p key={report.id}>{reasons.get(report.reason_code)} · {dotDateTime(report.created_at)}
+        {report.outcome && ` · ${actions.get(report.outcome)}`}{report.detail && ` · ${report.detail}`}</p>)}
+      {row.state === 'pending' && <button className="btn outline" type="button" disabled={busy} onClick={() => void start()}>검토 시작</button>}
       {!row.reply && <button className="btn outline" type="button" aria-expanded={showContext} onClick={() => setShowContext(!showContext)}>
         {showContext ? '신고 맥락 닫기' : '신고 맥락 보기'}
       </button>}
       {showContext && <ReportContext id={id} />}
-      <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        <div className="field">
+      {(!resolved || row.restore_action_id) && <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
+        {!resolved && <div className="field">
           <label htmlFor={`action-${caseId}`}>처리 방식</label>
           <select id={`action-${caseId}`} value={action} onChange={(event) => setAction(event.target.value as Action)}>
             {moderationActions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-        </div>
-        <div className="field"><label htmlFor={`decision-${caseId}`}>처리 사유</label>
+        </div>}
+        <div className="field"><label htmlFor={`decision-${caseId}`}>{resolved ? '복원 사유' : '처리 사유'}</label>
           <textarea id={`decision-${caseId}`} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} required />
         </div>
-        {error && <p role="alert">{error}</p>}
-        <button className="btn" disabled={busy || !reason.trim()}>{busy ? '처리 중…' : '신고 처리'}</button>
-      </form>
+        <button className="btn" disabled={busy || !reason.trim()}>{busy ? '처리 중…' : resolved ? '리뷰 복원' : '신고 처리'}</button>
+      </form>}
+      {error && <p role="alert">{error}</p>}
     </article>
   )
 }
@@ -186,7 +222,7 @@ function ReportContext({ id }: { id: number }) {
     <h3>조치 이력</h3>
     {!history.length && <p>조치 이력이 없어요.</p>}
     {history.map((event, index) => <p key={`${event.created_at}:${index}`}>
-      {event.action === 'temp_hide' ? '자동 임시 숨김' : event.action === 'restore' ? '이의 인정 후 복원' : actions.get(event.action)} · {dotDateTime(event.created_at)}
+      {event.action === 'temp_hide' ? '자동 임시 숨김' : event.action === 'restore' ? '공개 복원' : actions.get(event.action)} · {dotDateTime(event.created_at)}
       {event.actor_name && ` · ${event.actor_name}`}<br />{event.reason}
     </p>)}
   </section>

@@ -47,7 +47,7 @@ export function ReviewItem({ review, onChanged, onReported, onReplyReported, can
           </small>
         </div>
         <span className="stars">
-          {starString(review.overallScore)} <b>{score1(review.overallScore)}</b>
+          {starString(review.overallScore)} <b>{review.overallScore == null ? '–' : score1(review.overallScore)}</b>
         </span>
       </div>
       {review.comment && <p>{review.comment}</p>}
