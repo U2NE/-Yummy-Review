@@ -38,6 +38,7 @@ import { AdminAccountActions, MyAccountActions } from './pages/AccountActions'
 import AdminReportStats from './pages/AdminReportStats'
 import AdminUsers from './pages/AdminUsers'
 import AdminMerge from './pages/AdminMerge'
+import AdminAudit from './pages/AdminAudit'
 
 export default function App() {
   const unavailable = <div className="wrap page"><ErrorBox error={new Error('이 화면은 현재 사용할 수 없어요.')} /></div>
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="admin/appeals" element={hasLiveModeration ? <RequireMember><AdminReviewAppeals /></RequireMember> : unavailable} />
             <Route path="admin/account-actions" element={hasLiveModeration ? <RequireMember><AdminAccountActions /></RequireMember> : unavailable} />
             <Route path="admin/users" element={hasLiveModeration ? <RequireMember><AdminUsers /></RequireMember> : unavailable} />
+            <Route path="admin/audit" element={hasLiveModeration ? <RequireMember><AdminAudit /></RequireMember> : unavailable} />
             <Route path="admin/merges" element={hasLiveManagement ? <RequireMember><AdminMerge /></RequireMember> : unavailable} />
             <Route path="admin/account-appeals" element={hasLiveModeration ? <RequireMember><AdminAccountAppeals /></RequireMember> : unavailable} />
             <Route path="admin/stats" element={hasLiveModeration ? <RequireMember><AdminReportStats /></RequireMember> : unavailable} />

@@ -411,7 +411,7 @@ const server = createServer(async (request, response) => {
         }
       }
       if (accountActions && resource === 'admin' && id === 'audit' && !child && method === 'GET') {
-        return send(response, 200, await accountActions.memberAudit(url.searchParams, accessToken(request)))
+        return send(response, 200, await accountActions.audit(url.searchParams, accessToken(request)))
       }
       if (accountActions && resource === 'admin' && id === 'account-actions' && method === 'POST') {
         const token = accessToken(request)

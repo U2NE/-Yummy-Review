@@ -24,14 +24,16 @@ export function createAccountActions(db: Supabase) {
       }
       return db.rpc('hanip_admin_member_private', { p_user_id: id, p_field: field, p_reason: reason.trim() }, token)
     },
-    memberAudit(params: URLSearchParams, token?: string) {
-      const kind = params.get('resource_type')
-      const target = params.get('resource_id'), actor = params.get('actor_id'), from = params.get('from'), to = params.get('to')
-      if ((kind !== null && kind !== 'member_details') || (target !== null && !validUuid(target)) || (actor !== null && !validUuid(actor))
+    audit(params: URLSearchParams, token?: string) {
+      const kind = params.get('resource_type')?.trim() || null
+      const target = params.get('resource_id')?.trim() || null
+      const actor = params.get('actor_id')?.trim().toLowerCase() || null
+      const from = params.get('from'), to = params.get('to')
+      if ((target !== null && [...target].length > 100) || (actor !== null && !validUuid(actor))
         || (from !== null && !Number.isFinite(Date.parse(from))) || (to !== null && !Number.isFinite(Date.parse(to)))) {
         throw new ApiError(422, 'INVALID_INPUT', '감사 기록의 검색 조건을 확인해 주세요.')
       }
-      return userPage('hanip_admin_member_access_log', { p_target: target, p_actor: actor, p_from: from, p_to: to }, params, token)
+      return userPage('hanip_admin_audit', { p_kind: kind, p_resource: target, p_actor: actor, p_from: from, p_to: to }, params, token)
     },
     change(input: Record<string, unknown>, token?: string) {
       const { user_id: id, action, reason } = input
