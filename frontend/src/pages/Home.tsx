@@ -237,6 +237,10 @@ export default function Home({ showSearchTabs = false }: { showSearchTabs?: bool
                 }}>분류 다시 불러오기</button>
               </> : !categories.data && <span className="catalog-category-status" role="status">음식 분류 불러오는 중…</span>}
             </div>
+            {q && <button className="chip catalog-search-term" type="button" title={q}
+              aria-label={`검색어 “${q}” 지우기`} onClick={() => updateQuery({ q: undefined })}>
+              <span>검색어 “{q}”</span><span aria-hidden="true">×</span>
+            </button>}
             <select className="sort" aria-label={restaurantMode ? '가게 정렬' : '메뉴 정렬'}
               value={restaurantMode ? restaurantSort : menuSort} onChange={(e) => updateQuery({ sort: e.target.value })}>
               {restaurantMode ? <>
@@ -313,7 +317,8 @@ export default function Home({ showSearchTabs = false }: { showSearchTabs?: bool
               <button className="text-btn" onClick={visible.reload}>다시 시도</button>
             </div>}
             {visible.data?.data.length === 0 && <div className="empty">
-              {restaurantMode ? '찾으시는 가게가 없어요.' : '찾으시는 메뉴가 없어요.'} 다른 검색어나 조건을 골라 주세요.
+              {restaurantMode ? '찾으시는 가게가 없어요.' : '찾으시는 메뉴가 없어요.'}{' '}
+              {q ? '검색어를 지우거나 조건을 바꿔 보세요.' : '다른 검색어나 조건을 골라 주세요.'}
             </div>}
             {restaurantMode
               ? restaurants.data?.data.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)

@@ -133,6 +133,8 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .catalog-constraints{align-items:center;margin-top:12px}
 .catalog-category-options{display:flex;align-items:center;flex-wrap:wrap;gap:inherit}
 .catalog-category-status{font-size:12px;color:var(--hanip-muted)}
+.catalog-search-term{display:inline-flex;align-items:center;gap:6px;max-width:min(100%,240px);min-width:0}
+.catalog-search-term span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .catalog-links{display:flex;flex-wrap:wrap;gap:4px 14px}
 .catalog-pagination{align-items:center;border-color:var(--hanip-border)}
 .catalog-pagination .btn.outline{background:var(--hanip-paper);border-color:var(--hanip-paper);color:var(--hanip-ink)}
