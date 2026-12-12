@@ -131,6 +131,8 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .hours-fields{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:12px;border:1px solid var(--hanip-border,#c5c9b7);border-radius:10px}
 .hours-fields label{display:flex;align-items:center;gap:6px}
 .catalog-constraints{align-items:center;margin-top:12px}
+.catalog-category-options{display:flex;align-items:center;flex-wrap:wrap;gap:inherit}
+.catalog-category-status{font-size:12px;color:var(--hanip-muted)}
 .catalog-links{display:flex;flex-wrap:wrap;gap:4px 14px}
 .catalog-pagination{align-items:center;border-color:var(--hanip-border)}
 .catalog-pagination .btn.outline{background:var(--hanip-paper);border-color:var(--hanip-paper);color:var(--hanip-ink)}

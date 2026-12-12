@@ -216,14 +216,27 @@ export default function Home({ showSearchTabs = false }: { showSearchTabs?: bool
               onClick={() => { if (!restaurantMode) updateQuery({ mode: 'restaurants', sort: undefined }) }}>가게</button>
           </div>}
           <div className="filters">
-            <button className={`chip ${categoryId == null ? 'active' : ''}`} onClick={() => updateQuery({ food: undefined })}>
-              전체
-            </button>
-            {categories.data?.map((c) => (
-              <button key={c.id} className={`chip ${categoryId === c.id ? 'active' : ''}`} onClick={() => updateQuery({ food: c.id })}>
-                {c.name}
+            <div className="catalog-category-options" role="group" aria-label="음식 분류">
+              <button className={`chip ${categoryId == null ? 'active' : ''}`} aria-pressed={categoryId == null}
+                onClick={() => updateQuery({ food: undefined })}>
+                전체
               </button>
-            ))}
+              {categories.data?.map((c) => (
+                <button key={c.id} className={`chip ${categoryId === c.id ? 'active' : ''}`} aria-pressed={categoryId === c.id}
+                  onClick={() => updateQuery({ food: c.id })}>
+                  {c.name}
+                </button>
+              ))}
+              {categories.error ? <>
+                <span className="catalog-category-status" role="status">음식 분류를 불러오지 못했어요.</span>
+                <button className="chip" type="button" onClick={() => {
+                  locations.reload()
+                  categories.reload()
+                  types.reload()
+                  tags.reload()
+                }}>분류 다시 불러오기</button>
+              </> : !categories.data && <span className="catalog-category-status" role="status">음식 분류 불러오는 중…</span>}
+            </div>
             <select className="sort" aria-label={restaurantMode ? '가게 정렬' : '메뉴 정렬'}
               value={restaurantMode ? restaurantSort : menuSort} onChange={(e) => updateQuery({ sort: e.target.value })}>
               {restaurantMode ? <>
