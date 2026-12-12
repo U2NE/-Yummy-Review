@@ -299,7 +299,7 @@ export default function Home() {
               ? restaurants.data?.data.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
               : menus.data?.data.map((item) => <MenuCard key={item.menu.id} item={item} />)}
           </div>
-          {isLive && pageCount > 1 && <nav className="form-actions" aria-label="검색 결과 페이지">
+          {isLive && pageCount > 1 && <nav className="form-actions catalog-pagination" aria-label="검색 결과 페이지">
             <button className="btn outline" disabled={page <= 1} onClick={() => showPage(page - 1)}>이전</button>
             <span>{page} / {pageCount}페이지</span>
             <button className="btn outline" disabled={page >= pageCount} onClick={() => showPage(page + 1)}>다음</button>
