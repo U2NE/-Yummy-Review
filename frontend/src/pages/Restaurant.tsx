@@ -162,7 +162,7 @@ export default function RestaurantPage() {
               {menus.error && <ErrorBox error={menus.error} />}
               {!menus.data && !menus.error && <Loading />}
               {menus.data?.length === 0 && <p className="muted">{menuArchive ? '판매 종료 메뉴가 없어요.' : '등록된 메뉴 정보가 없어요.'}</p>}
-              {menus.data?.map(({ menu: m, rating: mr }) => {
+              {menus.data?.map(({ menu: m, rating: mr, categoryName }) => {
                 const soldOut = !menuArchive && m.soldOutDates.includes(todayStr)
                 const ended = m.saleStatus === 'discontinued'
                 return (
@@ -170,7 +170,8 @@ export default function RestaurantPage() {
                     <MenuPhoto menu={m} />
                     <div className="row-info">
                       <h3>
-                        {m.name} {soldOut && <span className="tag red">오늘 품절</span>}
+                        {m.name} <span className="tag gray">{categoryName}</span>
+                        {soldOut && <span className="tag red">오늘 품절</span>}
                         {ended && <span className="tag gray">판매 종료</span>}
                         {m.unverified && <span className="tag yellow">확인 전</span>}
                       </h3>

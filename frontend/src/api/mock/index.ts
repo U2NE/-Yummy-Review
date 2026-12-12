@@ -26,7 +26,7 @@ const listItem = (m: Menu): MenuListItem => {
     menu: m,
     restaurant,
     locationName: db.locations.find((l) => l.id === restaurant.locationCategoryId)?.name ?? '',
-    categoryName: db.foodCategories.find((c) => c.id === restaurant.categoryIds[0])?.name ?? '',
+    categoryName: db.foodCategories.find((c) => c.id === m.foodCategoryId)?.name ?? '기타',
     rating: toRating(s.avg, s.raters, s.reviews),
   }
 }
@@ -111,7 +111,7 @@ export const mockApi: HanipApi = {
     let items = db.menus
       .filter(visible)
       .map(listItem)
-      .filter((it) => !categoryId || it.restaurant.categoryIds.includes(categoryId))
+      .filter((it) => categoryId == null || it.menu.foodCategoryId === categoryId)
       .filter((it) => !locationId || it.restaurant.locationCategoryId === locationId)
       .filter((it) => !needle || `${it.menu.name} ${it.restaurant.name}`.includes(needle))
     items = items.sort((a, b) =>

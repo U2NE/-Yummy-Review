@@ -125,14 +125,14 @@ export const restaurants: Restaurant[] = [
 ]
 
 export const menus: Menu[] = [
-  { id: 1, restaurantId: 1, menuTypeId: 1, name: '제육 비빔밥', priceKrw: 7500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: bowl, unverified: false, recommended: true, description: '매콤한 제육과 신선한 채소, 반숙 달걀까지 든든한 한 그릇.' },
-  { id: 2, restaurantId: 2, menuTypeId: 2, name: '얼큰 돈코츠 라멘', priceKrw: 6500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: noodles, unverified: false, recommended: true, description: '진한 육수와 쫄깃한 면, 촉촉한 달걀로 채운 따뜻한 한 끼.' },
-  { id: 3, restaurantId: 1, menuTypeId: 3, name: '등심 돈가스', priceKrw: 8000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: cutlet, unverified: false, description: '바삭한 튀김옷 속 두툼한 등심. 밥과 샐러드를 함께 즐겨요.' },
-  { id: 4, restaurantId: 3, menuTypeId: 4, name: '바질 크림 파스타', priceKrw: 9500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: pasta, unverified: false, description: '향긋한 바질과 고소한 소스가 어우러지는 오후의 한 접시.' },
-  { id: 5, restaurantId: 4, menuTypeId: 1, name: '오늘의 비빔밥', priceKrw: 4800, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: table, unverified: false, recommended: true, description: '부담 없는 가격에 골고루. 매일 먹어도 좋은 캠퍼스 한 끼.' },
-  { id: 6, restaurantId: 3, menuTypeId: 5, name: '아이스 아메리카노', priceKrw: 3000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: coffee, unverified: false, description: '수업 사이 잠깐의 여유, 깔끔하고 고소한 커피 한 잔.' },
-  { id: 7, restaurantId: 1, menuTypeId: 6, name: '된장찌개', priceKrw: 7000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [todayKst()], image: table, unverified: false, description: '구수한 된장찌개와 집밥 같은 반찬으로 든든하게.' },
-  { id: 8, restaurantId: 3, menuTypeId: 1, name: '채소 비빔밥', priceKrw: 6500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: vegetable, unverified: false, description: '제철 채소를 듬뿍 올린 가벼운 한 그릇.' },
+  { id: 1, restaurantId: 1, foodCategoryId: 1, menuTypeId: 1, name: '제육 비빔밥', priceKrw: 7500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: bowl, unverified: false, recommended: true, description: '매콤한 제육과 신선한 채소, 반숙 달걀까지 든든한 한 그릇.' },
+  { id: 2, restaurantId: 2, foodCategoryId: 4, menuTypeId: 2, name: '얼큰 돈코츠 라멘', priceKrw: 6500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: noodles, unverified: false, recommended: true, description: '진한 육수와 쫄깃한 면, 촉촉한 달걀로 채운 따뜻한 한 끼.' },
+  { id: 3, restaurantId: 1, foodCategoryId: 2, menuTypeId: 3, name: '등심 돈가스', priceKrw: 8000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: cutlet, unverified: false, description: '바삭한 튀김옷 속 두툼한 등심. 밥과 샐러드를 함께 즐겨요.' },
+  { id: 4, restaurantId: 3, foodCategoryId: 3, menuTypeId: 4, name: '바질 크림 파스타', priceKrw: 9500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: pasta, unverified: false, description: '향긋한 바질과 고소한 소스가 어우러지는 오후의 한 접시.' },
+  { id: 5, restaurantId: 4, foodCategoryId: 1, menuTypeId: 1, name: '오늘의 비빔밥', priceKrw: 4800, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: table, unverified: false, recommended: true, description: '부담 없는 가격에 골고루. 매일 먹어도 좋은 캠퍼스 한 끼.' },
+  { id: 6, restaurantId: 3, foodCategoryId: 5, menuTypeId: 5, name: '아이스 아메리카노', priceKrw: 3000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: coffee, unverified: false, description: '수업 사이 잠깐의 여유, 깔끔하고 고소한 커피 한 잔.' },
+  { id: 7, restaurantId: 1, foodCategoryId: 1, menuTypeId: 6, name: '된장찌개', priceKrw: 7000, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [todayKst()], image: table, unverified: false, description: '구수한 된장찌개와 집밥 같은 반찬으로 든든하게.' },
+  { id: 8, restaurantId: 3, foodCategoryId: 1, menuTypeId: 1, name: '채소 비빔밥', priceKrw: 6500, priceVerifiedAt: '2026-11-05', saleStatus: 'on_sale', soldOutDates: [], image: vegetable, unverified: false, description: '제철 채소를 듬뿍 올린 가벼운 한 그릇.' },
 ]
 
 /**

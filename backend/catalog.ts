@@ -242,9 +242,11 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const photoId = metadata.get(row.id)?.photo_id
       const photo = photoId ? { id: photoId, url: newPhotos.get(photoId) ?? '' } : undefined
       const type = row.hanip_menu_type_id === null ? null : data.menuTypes.get(row.hanip_menu_type_id) ?? null
+      const cuisine = data.cuisines.get(row.cuisine_category)
       return {
         menu: {
           id: publicId(row.id), restaurantId: restaurant.id, name: row.name, description: row.description ?? '',
+          foodCategoryId: cuisine?.id ?? null,
           priceKrw: row.price_krw, priceVerifiedAt: state?.price_verified_at ?? null,
           image: photo?.url || photos.get(row.photo_media_id ?? '') || '', updatedAt: row.updated_at,
           catalogPhoto: photo,
@@ -260,7 +262,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         },
         restaurant: { ...restaurant, todayHours: todayHours(restaurant.hours, restaurant.overrides, data.seasons) },
         locationName: data.locations.find((item) => item.id === restaurant.locationCategoryId)?.name ?? '지역 정보 없음',
-        categoryName: data.cuisines.get(row.cuisine_category)?.name ?? '기타',
+        categoryName: cuisine?.name ?? '기타',
         rating: summary ? { average: summary.rating, raters: summary.rater_count, reviewCount: summary.review_count } : emptyRating,
         aspectAverages: {
           taste: summary?.taste_rating ?? null, value: summary?.value_rating ?? null, portion: summary?.portion_rating ?? null,
@@ -375,6 +377,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       const data = await snapshot()
       if (restaurantId !== undefined && !data.restaurantById.has(restaurantId)) throw missing()
       if (compareType !== undefined && !data.menuTypes.has(compareType)) throw missing()
+      const foodCategory = food === null ? undefined : data.foods.find((category) => category.id === food)
       const openRestaurants = openNow ? new Set([...data.restaurantById.values()]
         .filter((row) => todayHours(row.hours, row.overrides, data.seasons).status === 'open').map((row) => row.id)) : null
       const date = dateInKorea()
@@ -391,7 +394,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           && (portion === null || details?.small_portion === (portion === 'small'))
           && (maxSpiciness === null || (details?.spiciness != null && details.spiciness <= maxSpiciness))
           && (location == null || restaurant.locationCategoryId === location)
-          && (food == null || restaurant.categoryIds.includes(food))
+          && (food === null || (foodCategory && (foodCategory.legacy_value === null
+            ? restaurant.categoryIds.includes(food) : row.cuisine_category === foodCategory.legacy_value)))
           && (tag === null || restaurant.tagIds?.includes(tag))
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))

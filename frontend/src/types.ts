@@ -100,6 +100,7 @@ export interface Menu {
   additionalInstagramPosts?: string[]
   id: Id
   restaurantId: Id
+  foodCategoryId: Id | null
   menuTypeId: Id | null
   portion?: string
   spiciness?: number
