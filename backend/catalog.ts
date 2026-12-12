@@ -396,7 +396,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))
           && (maxWalk === null || walkMinutes(restaurant) <= maxWalk)
-          && (!search || row.name.toLocaleLowerCase('ko').includes(search) || typeName.toLocaleLowerCase('ko').includes(search))
+          && (!search || `${row.name} ${restaurant.name} ${typeName}`.toLocaleLowerCase('ko').includes(search))
       })
       if (excludeSoldout && management) {
         const operations = await management.operations(rows.map((row) => row.id))
