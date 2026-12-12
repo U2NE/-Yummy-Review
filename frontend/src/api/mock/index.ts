@@ -107,13 +107,14 @@ export const mockApi: HanipApi = {
     }),
 
   async listMenus({ q, categoryId, locationId, sort = 'rating' }: MenuQuery) {
-    const needle = q?.trim()
+    const needle = q?.trim().toLocaleLowerCase('ko')
     let items = db.menus
       .filter(visible)
       .map(listItem)
       .filter((it) => !categoryId || it.restaurant.categoryIds.includes(categoryId))
       .filter((it) => !locationId || it.restaurant.locationCategoryId === locationId)
-      .filter((it) => !needle || `${it.menu.name} ${it.restaurant.name}`.includes(needle))
+      .filter(({ menu }) => !needle || menu.name.toLocaleLowerCase('ko').includes(needle)
+        || db.menuTypes.some((type) => type.id === menu.menuTypeId && type.name.toLocaleLowerCase('ko').includes(needle)))
     items = items.sort((a, b) =>
       sort === 'price'
         ? (a.menu.priceKrw ?? Infinity) - (b.menu.priceKrw ?? Infinity)

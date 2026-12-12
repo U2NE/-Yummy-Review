@@ -138,5 +138,7 @@ body[data-screen]:not([data-screen=home]) :is(.switch-row,.optional-scores label
 .catalog-pagination .btn.outline:disabled{background:var(--hanip-surface);border-color:#69705f;color:var(--hanip-muted);cursor:not-allowed;filter:none}
 .catalog-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:inherit}
 .catalog-price input{width:105px;padding:7px 8px;border:1px solid currentColor;border-radius:8px}
+.catalog-restaurant-search{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.catalog-restaurant-search input{width:min(240px,100%);padding:7px 8px;border:1px solid var(--hanip-border);border-radius:8px}
 .review-inputs{border:0;padding:0;margin:0;min-width:0}
 .compare-table .product>.photo-placeholder{height:110px;border-radius:10px;margin-bottom:12px}

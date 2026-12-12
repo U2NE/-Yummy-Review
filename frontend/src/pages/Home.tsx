@@ -109,14 +109,18 @@ export default function Home() {
           </p>
           <form
             className="search"
+            role="search"
+            aria-label="메뉴 검색"
             onSubmit={(e) => {
               e.preventDefault()
-              updateQuery({ q: String(new FormData(e.currentTarget).get('q') ?? '').trim() })
+              const keyword = String(new FormData(e.currentTarget).get('q') ?? '').trim()
+              updateQuery(restaurantMode ? { q: keyword, mode: undefined, sort: undefined } : { q: keyword })
               catalog.current?.scrollIntoView({ behavior: 'smooth' })
             }}
           >
             <span>⌕</span>
-            <input key={q} defaultValue={q} name="q" maxLength={100} aria-label="메뉴 또는 가게 검색" placeholder="먹고 싶은 메뉴나 가게를 검색해 보세요" />
+            <input key={restaurantMode ? 'restaurants' : `menu-${q}`} defaultValue={restaurantMode ? '' : q}
+              name="q" maxLength={100} aria-label="메뉴 이름" placeholder="먹고 싶은 메뉴를 검색해 보세요" />
             <button className="btn">찾아보기</button>
           </form>
           <div className="hero-metrics">
@@ -206,10 +210,18 @@ export default function Home() {
           </div>
           {isLive && <div className="tabbar" role="group" aria-label="검색 대상">
             <button className={!restaurantMode ? 'active' : ''} aria-pressed={!restaurantMode}
-              onClick={() => { if (restaurantMode) updateQuery({ mode: undefined, sort: undefined }) }}>메뉴</button>
+              onClick={() => { if (restaurantMode) updateQuery({ mode: undefined, sort: undefined, q: undefined }) }}>메뉴</button>
             <button className={restaurantMode ? 'active' : ''} aria-pressed={restaurantMode}
-              onClick={() => { if (!restaurantMode) updateQuery({ mode: 'restaurants', sort: undefined }) }}>가게</button>
+              onClick={() => { if (!restaurantMode) updateQuery({ mode: 'restaurants', sort: undefined, q: undefined }) }}>가게</button>
           </div>}
+          {restaurantMode && <form className="catalog-restaurant-search" role="search" aria-label="가게 검색"
+            onSubmit={(event) => {
+              event.preventDefault()
+              updateQuery({ q: String(new FormData(event.currentTarget).get('q') ?? '').trim() })
+            }}>
+            <input key={q} defaultValue={q} name="q" maxLength={100} aria-label="가게 이름" placeholder="가게 이름을 검색해 보세요" />
+            <button className="chip" type="submit">가게 검색</button>
+          </form>}
           <div className="filters">
             <button className={`chip ${categoryId == null ? 'active' : ''}`} onClick={() => updateQuery({ food: undefined })}>
               전체
