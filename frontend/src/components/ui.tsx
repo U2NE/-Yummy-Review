@@ -50,18 +50,18 @@ export function CatalogPhoto({ src, alt, hasInstagramPhoto }: { src?: string; al
   return <img src={src} alt={alt} loading="lazy" />
 }
 
-export function ExamplePhoto({ src, name }: { src: string; name: string }) {
+export function ExamplePhoto({ example }: { example: CatalogPhotoExample }) {
   return (
     <span className="catalog-example-photo">
-      <img src={src} alt={`${name} 음식 참고용 예시 사진`} loading="lazy" />
-      <span className="catalog-example-label" aria-hidden="true">예시 사진</span>
+      <img src={example.src} alt={`${example.name} 음식 사진`} loading="lazy" />
     </span>
   )
 }
 
 export function ExamplePhotoCredit({ example }: { example: CatalogPhotoExample }) {
+  if (example.generated) return null
   return <p className="catalog-example-credit">
-    예시 사진 · <a href={example.source} target="_blank" rel="noreferrer" title={example.title}>{example.author} ↗</a>
+    사진 출처 · <a href={example.source} target="_blank" rel="noreferrer" title={example.title}>{example.author} ↗</a>
     {' · '}{example.licenseUrl
       ? <a href={example.licenseUrl} target="_blank" rel="noreferrer">{example.license}</a>
       : example.license}
@@ -71,7 +71,7 @@ export function ExamplePhotoCredit({ example }: { example: CatalogPhotoExample }
 
 export function MenuPhoto({ menu }: { menu: Pick<Menu, 'id' | 'name' | 'image' | 'instagramPostCode'> }) {
   const example = menuPhotoExample(menu)
-  if (example) return <ExamplePhoto src={example.src} name={menu.name} />
+  if (example) return <ExamplePhoto example={example} />
   return <CatalogPhoto src={menu.image} alt={menu.name} hasInstagramPhoto={Boolean(menu.instagramPostCode)} />
 }
 
@@ -127,7 +127,7 @@ export function RestaurantCard({ item }: { item: RestaurantResult }) {
   return (
     <Link className="menu-card" to={`/restaurants/${restaurant.id}`}>
       <div className="cover">
-        {example ? <ExamplePhoto src={example.src} name={restaurant.name} />
+        {example ? <ExamplePhoto example={example} />
           : <CatalogPhoto src={cover ?? menuPhoto} alt={cover ? restaurant.photoCaption ?? `${restaurant.name} 사진` : `${restaurant.name} 메뉴 사진`}
             hasInstagramPhoto={Boolean(restaurant.instagramPostCode)} />}
         <div className="cover-tags">{categoryNames.map((name) => <span key={name} className="tag">{name}</span>)}</div>

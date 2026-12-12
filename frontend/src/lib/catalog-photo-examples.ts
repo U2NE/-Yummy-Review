@@ -3,6 +3,7 @@ import credits from '../assets/catalog-photo-examples.json'
 
 interface PhotoCredit {
   name: string
+  generated?: false
   title: string
   author: string
   source: string
@@ -10,7 +11,12 @@ interface PhotoCredit {
   licenseUrl?: string
 }
 
-const photos: Record<string, PhotoCredit> = credits
+interface GeneratedPhoto {
+  name: string
+  generated: true
+}
+
+const photos = credits as Record<string, PhotoCredit | GeneratedPhoto>
 
 function exampleFor(key: string, name: string) {
   const credit = photos[key]

@@ -86,7 +86,7 @@ export default function RestaurantPage() {
         ))}
       </div>}
       {example && <>
-        <div className="restaurant-banner" data-single=""><ExamplePhoto src={example.src} name={r.name} /></div>
+        <div className="restaurant-banner" data-single=""><ExamplePhoto example={example} /></div>
         <ExamplePhotoCredit example={example} />
       </>}
       {r.photoCaption && r.photoSourceUrl && (
