@@ -61,6 +61,7 @@ export interface Restaurant {
   address: string
   locationCategoryId: Id | null
   walkMinutes: number | null
+  estimatedWalkMinutes?: number
   categoryIds: Id[] // restaurant_categories (M:N)
   tags: string[] // restaurant_tags
   tagIds?: Id[]

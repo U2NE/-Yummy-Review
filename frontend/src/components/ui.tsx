@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import type { MenuListItem, RatingSummary } from '../types'
 import type { RestaurantResult } from '../api/types'
-import { money, score1, starString } from '../lib/format'
+import { money, score1, starString, walkLabel } from '../lib/format'
 
 export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
   return (
@@ -76,7 +76,7 @@ export function MenuCard({ item }: { item: MenuListItem }) {
       </div>
       <div className="card-body">
         <div className="place-line">
-          ⌖ {restaurant.name}{restaurant.walkMinutes === null ? '' : ` · 도보 ${restaurant.walkMinutes}분`}
+          ⌖ {[restaurant.name, walkLabel(restaurant)].filter(Boolean).join(' · ')}
         </div>
         <div className="card-title">
           <h3>{menu.name}</h3>
@@ -105,7 +105,7 @@ export function RestaurantCard({ item }: { item: RestaurantResult }) {
         <div className="cover-tags">{categoryNames.map((name) => <span key={name} className="tag">{name}</span>)}</div>
       </div>
       <div className="card-body">
-        <div className="place-line">⌖ {locationName}</div>
+        <div className="place-line">⌖ {[locationName, walkLabel(restaurant)].filter(Boolean).join(' · ')}</div>
         <div className="card-title"><h3>{restaurant.name}</h3></div>
         {restaurant.address && <p>{restaurant.address}</p>}
         <div className="card-bottom"><span className="more">가게 메뉴 보기 ↗</span></div>

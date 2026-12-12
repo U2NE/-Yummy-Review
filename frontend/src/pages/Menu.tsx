@@ -5,7 +5,7 @@ import { hasLiveReviewMedia, hasLiveReviews } from '../api/reviews'
 import { useAccount } from '../lib/account'
 import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
-import { dotDate, money, score1, starString, todayKst } from '../lib/format'
+import { dotDate, money, score1, starString, todayKst, walkLabel } from '../lib/format'
 import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
@@ -63,7 +63,7 @@ export default function MenuPage() {
           <div className="eyebrow coral">Today's good bite</div>
           <h1>{m.name}</h1>
           <Link className="store-link" to={`/restaurants/${r.id}`}>
-            ⌖ {r.name}{r.walkMinutes === null ? '' : ` · 도보 ${r.walkMinutes}분`}　↗
+            ⌖ {[r.name, walkLabel(r)].filter(Boolean).join(' · ')}　↗
           </Link>
           <p className="muted">
             {m.description}

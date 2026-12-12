@@ -1,8 +1,13 @@
-import type { RatingSummary } from '../types'
+import type { RatingSummary, Restaurant } from '../types'
 
 export const MIN_RATERS = 3 // R-01
 
 export const money = (n: number | null) => n === null ? '가격 정보 없음' : n.toLocaleString('ko-KR') + '원'
+
+export function walkLabel({ walkMinutes, estimatedWalkMinutes }: Pick<Restaurant, 'walkMinutes' | 'estimatedWalkMinutes'>) {
+  if (walkMinutes !== null) return `도보 ${walkMinutes}분`
+  return estimatedWalkMinutes === undefined ? '' : `도보 약 ${estimatedWalkMinutes}분`
+}
 
 /** 한국 날짜 'YYYY-MM-DD' (당일 품절 판단용) */
 export const todayKst = () =>

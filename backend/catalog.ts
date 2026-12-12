@@ -6,6 +6,8 @@ import type { Management } from './management.ts'
 import { readHoursCatalog, todayHours } from './hours.ts'
 
 const emptyRating: RatingSummary = { average: null, raters: 0, reviewCount: 0 }
+const walkMinutes = (restaurant: Restaurant | undefined) =>
+  restaurant?.walkMinutes ?? restaurant?.estimatedWalkMinutes ?? Infinity
 
 interface CategoryRow {
   id: number
@@ -28,6 +30,7 @@ interface RestaurantRow {
   hanip_instagram_post_code: string | null
   hanip_hours_verified_at: string | null
   hanip_walk_minutes: number | null
+  hanip_walk_estimate_minutes: number | null
   hanip_phone: string | null
   hanip_is_cafeteria: boolean
   hanip_building: string | null
@@ -78,7 +81,7 @@ const restaurantFields = [
   'id', 'name', 'address', 'region', 'description', 'hanip_catalog_source_url',
   'hanip_cuisine_category', 'hanip_photo_url', 'hanip_photo_source_url', 'hanip_photo_caption', 'hanip_instagram_post_code',
   'hanip_hours_verified_at',
-  'hanip_walk_minutes', 'hanip_phone', 'hanip_is_cafeteria', 'hanip_building', 'hanip_contractor',
+  'hanip_walk_minutes', 'hanip_walk_estimate_minutes', 'hanip_phone', 'hanip_is_cafeteria', 'hanip_building', 'hanip_contractor',
   'hanip_solo_friendly', 'hanip_food_codes', 'hanip_closed_at', 'updated_at',
 ].join(',')
 const missing = () => new ApiError(404, 'NOT_FOUND', '요청하신 정보를 찾을 수 없어요.')
@@ -180,7 +183,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
       id: publicId(row.id), name: row.name, address: row.address ?? '', tagline: row.description ?? undefined,
       locationCategoryId: row.region ? locationIds.get(row.region) ?? null : null,
       categoryIds: [...(explicitFoods.get(row.id) ?? restaurantCategories.get(row.id) ?? [])],
-      walkMinutes: row.hanip_walk_minutes, phone: row.hanip_phone ?? undefined, isCafeteria: row.hanip_is_cafeteria,
+      walkMinutes: row.hanip_walk_minutes, estimatedWalkMinutes: row.hanip_walk_estimate_minutes ?? undefined,
+      phone: row.hanip_phone ?? undefined, isCafeteria: row.hanip_is_cafeteria,
       building: row.hanip_building ?? undefined, contractor: row.hanip_contractor ?? undefined,
       soloFriendly: row.hanip_solo_friendly ?? undefined,
       tags: tagsByRestaurant.get(row.id)?.map(({ name }) => name) ?? [],
@@ -391,7 +395,7 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
           && (tag === null || restaurant.tagIds?.includes(tag))
           && (openRestaurants === null || openRestaurants.has(restaurant.id))
           && (maxPrice === null || (row.price_krw !== null && row.price_krw <= maxPrice))
-          && (maxWalk === null || (restaurant.walkMinutes !== null && restaurant.walkMinutes <= maxWalk))
+          && (maxWalk === null || walkMinutes(restaurant) <= maxWalk)
           && (!search || `${row.name} ${restaurant.name} ${typeName}`.toLocaleLowerCase('ko').includes(search))
       })
       if (excludeSoldout && management) {
@@ -404,8 +408,8 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         if (sort === 'price_asc') return (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity) || a.id - b.id
         if (sort === 'rating_desc' && allRatings) return (allRatings.get(b.id)?.rating ?? -1) - (allRatings.get(a.id)?.rating ?? -1) || a.id - b.id
         if (sort === 'reviews_desc' && allRatings) return (allRatings.get(b.id)?.review_count ?? 0) - (allRatings.get(a.id)?.review_count ?? 0) || a.id - b.id
-        if (sort === 'distance_asc') return (data.restaurantById.get(a.restaurant_id)?.walkMinutes ?? Infinity)
-          - (data.restaurantById.get(b.restaurant_id)?.walkMinutes ?? Infinity) || a.id - b.id
+        if (sort === 'distance_asc') return walkMinutes(data.restaurantById.get(a.restaurant_id))
+          - walkMinutes(data.restaurantById.get(b.restaurant_id)) || a.id - b.id
         return b.id - a.id
       }
       rows.sort(compareRows)
@@ -495,13 +499,13 @@ export function createCatalog(db: Supabase, reviews?: Reviews, management?: Mana
         && (food === null || row.categoryIds.includes(food))
         && (tag === null || row.tagIds?.includes(tag))
         && (!openNow || todayHours(row.hours, row.overrides, data.seasons).status === 'open')
-        && (maxWalk === null || (row.walkMinutes !== null && row.walkMinutes <= maxWalk))
+        && (maxWalk === null || walkMinutes(row) <= maxWalk)
         && (!search || row.name.toLocaleLowerCase('ko').includes(search)),
       )
       const allRatings = sort === 'rating_desc' ? await reviews?.restaurantRatings(rows.map((row) => row.id)) : undefined
       rows.sort((a, b) => {
         if (sort === 'name_asc') return a.name.localeCompare(b.name, 'ko') || a.id - b.id
-        if (sort === 'distance_asc') return (a.walkMinutes ?? Infinity) - (b.walkMinutes ?? Infinity) || a.id - b.id
+        if (sort === 'distance_asc') return walkMinutes(a) - walkMinutes(b) || a.id - b.id
         if (allRatings) return (allRatings.get(b.id)?.rating ?? -1) - (allRatings.get(a.id)?.rating ?? -1) || a.id - b.id
         return b.id - a.id
       })

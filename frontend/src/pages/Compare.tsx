@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
-import { dotDate, money, score1 } from '../lib/format'
+import { dotDate, money, score1, walkLabel } from '../lib/format'
 import { Breadcrumbs, CatalogPhoto, PageHeading } from '../components/ui'
 import { Dialog, ErrorBox, Loading } from '../components/feedback'
 import type { Id, MenuDetail } from '../types'
@@ -107,7 +107,7 @@ export default function Compare() {
               <span className={`tag ${mine ? 'coral' : 'gray'}`}>{mine ? '내가 고른 메뉴' : '같은 종류'}</span>
               <h2>{p.menu.name}</h2>
               <small>
-                {p.restaurant.name}{p.restaurant.walkMinutes === null ? '' : ` · 도보 ${p.restaurant.walkMinutes}분`}
+                {[p.restaurant.name, walkLabel(p.restaurant)].filter(Boolean).join(' · ')}
               </small>
             </div>
           )

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
-import { dotDate, money, score1, starString, todayKst } from '../lib/format'
+import { dotDate, money, score1, starString, todayKst, walkLabel } from '../lib/format'
 import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
@@ -107,7 +107,7 @@ export default function RestaurantPage() {
           </div>
           <h1>{r.name}</h1>
           <p>
-            {r.tagline}　⌖ {r.address}{r.walkMinutes === null ? '' : ` · 도보 ${r.walkMinutes}분`}
+            {r.tagline}　⌖ {[r.address, walkLabel(r)].filter(Boolean).join(' · ')}
           </p>
           {(r.building || r.contractor) && <p>{[r.building, r.contractor].filter(Boolean).join(' · ')}</p>}
           <div className="tagrow">
