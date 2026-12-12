@@ -6,7 +6,8 @@ import { useAccount } from '../lib/account'
 import { hasLiveModeration } from '../api/moderation'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst, walkLabel } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
+import { Breadcrumbs, CatalogPhoto, ExamplePhotoCredit, InstagramPhoto, MenuPhoto } from '../components/ui'
+import { menuPhotoExample } from '../lib/catalog-photo-examples'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog, LiveCorrectionDialog } from '../components/CorrectionDialog'
@@ -32,6 +33,7 @@ export default function MenuPage() {
   if (detail.error) return <ErrorBox error={detail.error} />
   if (!detail.data) return <Loading />
   const { menu: m, restaurant: r, rating, categoryName, aspectAverages, menuType } = detail.data
+  const example = menuPhotoExample(m)
   if (m.id !== id) return <Navigate to={`/menus/${m.id}${search}`} replace />
   const archived = r.status === 'closed_permanently' || m.saleStatus === 'discontinued'
   const outOfSeason = m.saleStatus === 'seasonal' && m.inSeason === false
@@ -49,7 +51,7 @@ export default function MenuPage() {
         <div className={m.instagramPostCode ? 'detail-photo-post' : 'detail-photo'}>
           {m.instagramPostCode
             ? <InstagramPhoto postCode={m.instagramPostCode} title={m.name} />
-            : <CatalogPhoto src={m.image} alt={m.name} />}
+            : <MenuPhoto menu={m} />}
           <div className="tagrow">
             {m.recommended && <span className="tag coral">학생 추천</span>}
             {soldOut && <span className="tag red">오늘 품절</span>}
@@ -65,6 +67,7 @@ export default function MenuPage() {
           <Link className="store-link" to={`/restaurants/${r.id}`}>
             ⌖ {[r.name, walkLabel(r)].filter(Boolean).join(' · ')}　↗
           </Link>
+          {example && <ExamplePhotoCredit example={example} />}
           <p className="muted">
             {m.description}
             <br />
@@ -169,7 +172,7 @@ export default function MenuPage() {
               ?.filter((s) => s.menu.id !== m.id)
               .map((s) => (
                 <Link className="menu-row" to={`/menus/${s.menu.id}`} key={s.menu.id}>
-                  <img src={s.menu.image} alt={s.menu.name} />
+                  <MenuPhoto menu={s.menu} />
                   <div className="row-info">
                     <h3>{s.menu.name}</h3>
                     <b>{money(s.menu.priceKrw)}</b>

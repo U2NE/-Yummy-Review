@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, walkLabel } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto, PageHeading } from '../components/ui'
+import { Breadcrumbs, MenuPhoto, PageHeading } from '../components/ui'
 import { Dialog, ErrorBox, Loading } from '../components/feedback'
 import type { Id, MenuDetail } from '../types'
 
@@ -103,7 +103,7 @@ export default function Compare() {
           const mine = p.menu.id === menuId
           return (
             <div key={p.menu.id} className={`product ${mine ? 'selected' : ''}`}>
-              <CatalogPhoto src={p.menu.image} alt={p.menu.name} hasInstagramPhoto={Boolean(p.menu.instagramPostCode)} />
+              <MenuPhoto menu={p.menu} />
               <span className={`tag ${mine ? 'coral' : 'gray'}`}>{mine ? '내가 고른 메뉴' : '같은 종류'}</span>
               <h2>{p.menu.name}</h2>
               <small>
@@ -158,7 +158,7 @@ export default function Compare() {
                 setPicked({ base: menuId, ids: next })
               }}
             >
-              <CatalogPhoto src={c.menu.image} alt={c.menu.name} hasInstagramPhoto={Boolean(c.menu.instagramPostCode)} />
+              <MenuPhoto menu={c.menu} />
               <div className="row-info">
                 <h3>{c.menu.name}</h3>
                 <p>{c.restaurant.name}</p>

@@ -5,7 +5,7 @@ import { hasLiveReviewMedia, hasLiveReviews, reviewsApi, type ReviewDraft } from
 import { useAccount } from '../lib/account'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto, PageHeading } from '../components/ui'
+import { Breadcrumbs, MenuPhoto, PageHeading } from '../components/ui'
 import { ErrorBox, Loading, useToast } from '../components/feedback'
 import { ReviewPhotoInput } from '../components/ReviewPhotoInput'
 import type { MenuDetail, MenuReview, ReviewPhoto } from '../types'
@@ -55,7 +55,7 @@ function PickMenu() {
         )}
         {menus.data?.data.map(({ menu: m, restaurant: r }) => (
           <div className="menu-row" key={m.id}>
-            <CatalogPhoto src={m.image} alt={m.name} />
+            <MenuPhoto menu={m} />
             <div className="row-info">
               <h3>{m.name}</h3>
               <p>{r.name}</p>
@@ -235,7 +235,7 @@ function ReviewForm({ detail, editing, initialDraft = null }: {
         >
           <fieldset className="review-inputs" disabled={busy}>
           <div className="form-head">
-            <CatalogPhoto src={m.image} alt={m.name} />
+            <MenuPhoto menu={m} />
             <div>
               <small>{r.name} · 메뉴 리뷰</small>
               <h2>{m.name}</h2>

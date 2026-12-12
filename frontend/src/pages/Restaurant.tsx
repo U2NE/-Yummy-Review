@@ -3,7 +3,8 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { api, isLive } from '../api'
 import { useAsync } from '../lib/useAsync'
 import { dotDate, money, score1, starString, todayKst, walkLabel } from '../lib/format'
-import { Breadcrumbs, CatalogPhoto, InstagramPhoto } from '../components/ui'
+import { Breadcrumbs, ExamplePhoto, ExamplePhotoCredit, InstagramPhoto, MenuPhoto } from '../components/ui'
+import { restaurantPhotoExample } from '../lib/catalog-photo-examples'
 import { ErrorBox, Loading } from '../components/feedback'
 import { ReviewItem } from '../components/ReviewItem'
 import { CorrectionDialog, LiveCorrectionDialog } from '../components/CorrectionDialog'
@@ -72,6 +73,7 @@ export default function RestaurantPage() {
   if (!info.data) return <Loading />
   const { restaurant: r, rating, locationName, categoryNames, reviewItems } = info.data
   if (r.id !== id) return <Navigate to={`/restaurants/${r.id}${search}`} replace />
+  const example = restaurantPhotoExample(r, info.data.menuPhoto)
   const today = todayInfo(r)
   const todayStr = todayKst()
 
@@ -83,6 +85,10 @@ export default function RestaurantPage() {
           <img key={i} src={src} alt={i === 0 && r.photoCaption ? r.photoCaption : `${r.name} 사진 ${i + 1}`} />
         ))}
       </div>}
+      {example && <>
+        <div className="restaurant-banner" data-single=""><ExamplePhoto src={example.src} name={r.name} /></div>
+        <ExamplePhotoCredit example={example} />
+      </>}
       {r.photoCaption && r.photoSourceUrl && (
         <a className="inline-link" href={r.photoSourceUrl} target="_blank" rel="noreferrer">{r.photoCaption}</a>
       )}
@@ -161,7 +167,7 @@ export default function RestaurantPage() {
                 const ended = m.saleStatus === 'discontinued'
                 return (
                   <div className="menu-row" key={m.id}>
-                    <CatalogPhoto src={m.image} alt={m.name} hasInstagramPhoto={Boolean(m.instagramPostCode)} />
+                    <MenuPhoto menu={m} />
                     <div className="row-info">
                       <h3>
                         {m.name} {soldOut && <span className="tag red">오늘 품절</span>}
