@@ -14,9 +14,10 @@ function searchId(value: string | null) {
   return Number.isSafeInteger(id) && id > 0 ? id : undefined
 }
 
-export default function Home() {
+export default function Home({ showSearchTabs = false }: { showSearchTabs?: boolean }) {
   const [params, setParams] = useSearchParams()
-  const restaurantMode = isLive && params.get('mode') === 'restaurants'
+  const canSwitchSearchMode = isLive && showSearchTabs
+  const restaurantMode = canSwitchSearchMode && params.get('mode') === 'restaurants'
   const locationId = searchId(params.get('location'))
   const categoryId = searchId(params.get('food'))
   const tagId = isLive ? searchId(params.get('tag')) : undefined
@@ -47,6 +48,7 @@ export default function Home() {
 
   function updateQuery(values: Record<string, string | number | undefined>) {
     const next = new URLSearchParams(params)
+    if (!canSwitchSearchMode) next.delete('mode')
     if (!Object.hasOwn(values, 'page')) next.delete('page')
     for (const [key, value] of Object.entries(values)) {
       if (value === undefined || value === '') next.delete(key)
@@ -191,7 +193,10 @@ export default function Home() {
             <div>
               <div className="eyebrow mint">Campus picks</div>
               <h2>오늘 뭐 먹지?</h2>
-              {hasLiveReviews && <Link className="inline-link" to="/restaurant-requests/new">새 가게 등록 요청 ↗</Link>}
+              <div className="catalog-links">
+                {isLive && !showSearchTabs && <Link className="inline-link" to="/search?mode=restaurants">가게 둘러보기 ↗</Link>}
+                {hasLiveReviews && <Link className="inline-link" to="/restaurant-requests/new">새 가게 등록 요청 ↗</Link>}
+              </div>
             </div>
             <div className="segmented">
               <button className={locationId == null ? 'active' : ''} onClick={() => updateQuery({ location: undefined })}>
@@ -204,7 +209,7 @@ export default function Home() {
               ))}
             </div>
           </div>
-          {isLive && <div className="tabbar" role="group" aria-label="검색 대상">
+          {canSwitchSearchMode && <div className="tabbar" role="group" aria-label="검색 대상">
             <button className={!restaurantMode ? 'active' : ''} aria-pressed={!restaurantMode}
               onClick={() => { if (restaurantMode) updateQuery({ mode: undefined, sort: undefined }) }}>메뉴</button>
             <button className={restaurantMode ? 'active' : ''} aria-pressed={restaurantMode}
@@ -294,7 +299,9 @@ export default function Home() {
             {visible.error && <div className="empty" role="alert">{visible.error.message}{' '}
               <button className="text-btn" onClick={visible.reload}>다시 시도</button>
             </div>}
-            {visible.data?.data.length === 0 && <div className="empty">검색 결과가 없어요. 다른 검색어나 조건을 골라 주세요.</div>}
+            {visible.data?.data.length === 0 && <div className="empty">
+              {restaurantMode ? '찾으시는 가게가 없어요.' : '찾으시는 메뉴가 없어요.'} 다른 검색어나 조건을 골라 주세요.
+            </div>}
             {restaurantMode
               ? restaurants.data?.data.map((item) => <RestaurantCard key={item.restaurant.id} item={item} />)
               : menus.data?.data.map((item) => <MenuCard key={item.menu.id} item={item} />)}

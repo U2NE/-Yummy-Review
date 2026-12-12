@@ -51,7 +51,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
-            <Route path="search" element={<Home />} />
+            <Route path="search" element={<Home showSearchTabs />} />
             <Route path="restaurants/:id" element={<RestaurantPage />} />
             <Route path="restaurants/:id/ownership-request" element={hasLiveManagement ? <RequireMember><NewOwnerRequest /></RequireMember> : unavailable} />
             <Route path="menus/:id" element={<MenuPage />} />
