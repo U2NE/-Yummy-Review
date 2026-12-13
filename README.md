@@ -2,6 +2,8 @@
 
 단국대 죽전캠퍼스 주변 가게와 메뉴를 탐색하는 서비스입니다. React/Vite 프론트와 Node.js TypeScript API가 같은 저장소에 있습니다.
 
+[한입 통합 개발 명세 v2.0](docs/Hanip_Development_Spec_v2.0.md)에서 화면, API, 데이터 모델, 역할과 권한, 설치 순서, 인수 테스트 기준을 확인할 수 있습니다.
+
 ## 로컬 실행
 
 Node.js 24 이상이 필요합니다. 각 예시 설정을 같은 폴더의 `.env.local`로 복사합니다.
@@ -35,7 +37,7 @@ API는 `restaurants`, 판매 중인 `menus`, 연결된 활성 사진의 읽기 �
 
 먼저 운영 데이터가 없는 테스트 Supabase에서 기존 카탈로그 스키마와 Auth를 준비한 뒤 [리뷰 마이그레이션](supabase/migrations/20261210000000_hanip_menu_reviews.sql)을 적용합니다. 이 마이그레이션은 새 리뷰와 수정 이력을 별도 테이블에 저장하고 기존 리뷰를 참조하지 않습니다. 기존 `public.menus`, `public.profiles`, `private.legacy_password_change_required()`를 사용합니다.
 
-리뷰 쓰기 전 Supabase Auth에서 이메일 확인을 켜고 앱의 `/login`과 `/account/password` 리다이렉트를 허용합니다. DB 관리자가 실제 확인한 학교 메일 도메인만 `private.hanip_school_domains`에 추가합니다. 이메일 주소가 허용 도메인에 속하고 Auth에서 확인된 사용자만 리뷰를 작성·수정할 수 있습니다. 기존 학교 계정도 같은 조건을 적용합니다. 이 버전의 학교 인증은 Supabase 가입 확인 링크를 사용합니다.
+리뷰 쓰기 전 Supabase Auth에서 이메일 확인을 켜고 앱의 `/login`과 `/account/password` 리다이렉트를 허용합니다. DB 관리자가 실제 확인한 학교 메일 도메인만 `private.hanip_school_domains`에 추가합니다. 허용된 도메인의 가입 이메일이 확인되면 학교 인증 요건을 충족할 수 있습니다. 다른 가입 이메일을 사용한다면 통합 명세 §6.1의 학교 이메일 코드 인증을 사용합니다.
 
 테스트를 마치면 백엔드의 `HANIP_REVIEWS_ENABLED`와 프론트의 `VITE_HANIP_REVIEWS_ENABLED`를 함께 `true`로 설정하고 프론트에 같은 Supabase URL·공개 키를 추가합니다. 리뷰 작성, 본인 수정·삭제, 14일 이내 복구 및 내 리뷰가 활성화됩니다. 기존 메뉴의 현재 가격을 작성 시점에 저장하며, 평점은 회원별 최신 리뷰를 사용해 3명부터 표시합니다.
 
